@@ -3,14 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>明太フランス予約</title>
+<title data-i18n-title="title">明太フランス予約</title>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="i18n.js"></script>
 <style>
 .cf-back{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center;}
 .cf-box{background:#fff;width:100%;max-width:480px;max-height:92vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));}
 .cf-title{font-weight:700;font-size:17px;margin-bottom:10px;}
 .cf-summary{font-size:14px;background:#f5f5f5;border-radius:8px;padding:10px 12px;margin-bottom:10px;line-height:1.7;}
 .cf-note{font-size:14px;line-height:1.7;border:1px solid #e0b7b7;background:#fff7f7;border-radius:8px;padding:10px 12px;margin-bottom:10px;}
+.lang-btn{position:absolute;top:10px;right:12px;padding:5px 12px;border:1px solid rgba(255,255,255,.85);border-radius:999px;background:rgba(255,255,255,.15);color:#fff;font-size:12px;font-weight:bold;cursor:pointer;}
 .cf-cancel{display:block;width:100%;margin-top:8px;padding:12px;border:none;background:none;color:#666;font-size:15px;}
   * { box-sizing: border-box; }
   body {
@@ -28,6 +30,7 @@
     text-align: center;
     color: #fff;
     border-bottom: 5px solid #DCBF8C;
+    position: relative;
   }
   .brand-head .logo { display: block; width: 150px; max-width: 46%; height: auto; margin: 0 auto 12px; }
   .brand-head h1 { font-size: 21px; margin: 0; letter-spacing: 1px; }
@@ -135,18 +138,19 @@
 </head>
 <body>
 
-<div id="loading" class="loading">読み込み中...</div>
+<div id="loading" class="loading" data-i18n="loading">読み込み中...</div>
 <div id="app" style="display:none;">
   <div class="brand-head">
+    <button type="button" id="langBtn" class="lang-btn">English</button>
     <img class="logo" alt="馬場FLAT" src="data:image/png;base64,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">
-    <h1>明太フランス予約</h1>
-    <div class="price">1個 <span id="headPrice">410</span>円（税込）</div>
+    <h1 data-i18n="title">明太フランス予約</h1>
+    <div class="price" id="priceHead">1個 410円（税込）</div>
   </div>
 
   <div id="msgArea"></div>
 
   <div class="card">
-    <label>受け取り日</label>
+    <label data-i18n="lblDate">受け取り日</label>
     <div class="cal-head">
       <button class="cal-nav" id="calPrev">◀</button>
       <div class="cal-title" id="calTitle"></div>
@@ -154,12 +158,12 @@
     </div>
     <div class="cal-grid" id="calGrid"></div>
     <div class="cal-legend">
-      <span><span class="dot ok"></span>予約できる</span>
-      <span><span class="dot off"></span>予約できない</span>
-      <span><span class="dot sel"></span>選択中</span>
+      <span><span class="dot ok"></span><span data-i18n="legOk">予約できる</span></span>
+      <span><span class="dot off"></span><span data-i18n="legOff">予約できない</span></span>
+      <span><span class="dot sel"></span><span data-i18n="legSel">選択中</span></span>
     </div>
     <div class="hint" id="openNotice" style="margin-top:10px;margin-bottom:0;"></div>
-    <div class="hint" id="dateNote" style="margin-top:6px;margin-bottom:0;"></div>
+    <div class="hint" id="selectedNote" style="margin-top:6px;margin-bottom:0;"></div>
     <div class="stock-box" id="stockBox" style="display:none;">
       <div class="stock-title" id="stockTitle"></div>
       <div id="stockRows"></div>
@@ -167,12 +171,12 @@
   </div>
 
   <div class="card" id="shiftCard" style="display:none;">
-    <label>受け取り便</label>
+    <label data-i18n="lblShift">受け取り便</label>
     <div id="shiftList"></div>
   </div>
 
   <div class="card" id="qtyCard" style="display:none;">
-    <label>個数</label>
+    <label data-i18n="lblQty">個数</label>
     <div class="qty-row">
       <button class="qty-btn" id="qtyMinus">−</button>
       <div class="qty-value" id="qtyValue">1</div>
@@ -183,36 +187,36 @@
   </div>
 
   <div class="card" id="pickupCard" style="display:none;">
-    <label>ご来店の予定時刻（目安）</label>
+    <label data-i18n="lblPickup">ご来店の予定時刻（目安）</label>
     <select id="pickupSelect"></select>
     <div class="hint" id="pickupHint" style="margin-bottom:0;"></div>
   </div>
 
   <div class="card">
-    <label>お名前（カタカナ）</label>
-    <input type="text" id="nameInput" placeholder="ヤマダ タロウ" autocomplete="off">
-    <div class="hint" id="nameHint">お店で呼びやすいよう、カタカナで入力してください（ひらがなで入れると自動でカタカナになります）</div>
-    <label>電話番号</label>
+    <label data-i18n="lblName">お名前（カタカナ）</label>
+    <input type="text" id="nameInput" data-i18n-ph="namePh" placeholder="ヤマダ タロウ" autocomplete="off">
+    <div class="hint" id="nameHint"></div>
+    <label data-i18n="lblPhone">電話番号</label>
     <div id="phoneSaved" style="display:none;margin-bottom:8px;">
       <span id="phoneSavedText" style="font-size:16px;"></span>
-      <button type="button" id="phoneChange" style="margin-left:10px;padding:6px 12px;border:1px solid #999;border-radius:6px;background:#fff;font-size:14px;">変更する</button>
-      <div class="hint" style="margin-top:4px;">前回ご入力の電話番号です（一部を伏せて表示）。変えるときは「変更する」を押してください。</div>
+      <button type="button" id="phoneChange" style="margin-left:10px;padding:6px 12px;border:1px solid #999;border-radius:6px;background:#fff;font-size:14px;" data-i18n="phoneChange">変更する</button>
+      <div class="hint" style="margin-top:4px;" data-i18n="phoneSavedHint">前回ご入力の電話番号です（一部を伏せて表示）。変えるときは「変更する」を押してください。</div>
     </div>
-    <input type="tel" id="phoneInput" inputmode="numeric" placeholder="09012345678" autocomplete="tel">
-    <div class="hint" id="phoneHint">ハイフンなしの数字で入力してください（携帯は11桁、固定電話は10桁）</div>
+    <input type="tel" id="phoneInput" inputmode="numeric" data-i18n-ph="phonePh" placeholder="09012345678" autocomplete="tel">
+    <div class="hint" id="phoneHint"></div>
   </div>
 
-  <button class="submit" id="submitBtn">この内容で予約する</button>
+  <button class="submit" id="submitBtn" data-i18n="submit">この内容で予約する</button>
 </div>
 
 <div class="cf-back" id="cfBack" style="display:none;">
   <div class="cf-box" role="dialog" aria-modal="true">
-    <div class="cf-title">ご予約の前にご確認ください</div>
+    <div class="cf-title" data-i18n="cfTitle">ご予約の前にご確認ください</div>
     <div class="cf-summary" id="cfSummary"></div>
-    <div class="cf-note"><b>お会計について</b><br>レジがひとつしかないため、ご予約いただいたお客様も、混雑状況やお時間によっては列に並んでいただく場合もございます。<br>そのため、ご予約いただいたお時間よりも、お受け取りが遅くなってしまう場合がございます。<br>お時間に余裕を持ってご来店ください。</div>
-    <div class="cf-note"><b>最終お受け取り時間</b><br>ご予約商品の最終お受け取り時間は17時となります。<br>遅れる場合はご連絡いただけますようお願いいたします。<br>ご連絡がない場合はキャンセル扱いとさせていただきます。</div>
-    <button class="submit" id="cfOk">確認しました（予約を確定する）</button>
-    <button class="cf-cancel" id="cfCancel">戻る</button>
+    <div class="cf-note"><b data-i18n="cfPayTitle">お会計について</b><br><span data-i18n-html="cfPayBody">レジがひとつしかないため、ご予約いただいたお客様も、混雑状況やお時間によっては列に並んでいただく場合もございます。<br>そのため、ご予約いただいたお時間よりも、お受け取りが遅くなってしまう場合がございます。<br>お時間に余裕を持ってご来店ください。</span></div>
+    <div class="cf-note"><b data-i18n="cfLastTitle">最終お受け取り時間</b><br><span data-i18n-html="cfLastBody">ご予約商品の最終お受け取り時間は17時となります。<br>遅れる場合はご連絡いただけますようお願いいたします。<br>ご連絡がない場合はキャンセル扱いとさせていただきます。</span></div>
+    <button class="submit" id="cfOk" data-i18n="cfOk">確認しました（予約を確定する）</button>
+    <button class="cf-cancel" id="cfCancel" data-i18n="back">戻る</button>
   </div>
 </div>
 
@@ -220,9 +224,11 @@
 const LIFF_ID = '2010599952-MaUdLuhq';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyo3bKfGoxZYOqFnWeqAutK36b5Lv2hlhOxhIVMVKyPvDknGUyIvis1dZntfQnl6xKosA/exec';
 const MAX_PER_PERSON = 3; // 1人・1日あたりの上限（サーバー側の設定が優先されます）
+const $ = function (id) { return document.getElementById(id); };
 
 let userId = null;
 let reusePhone = false;   // true：前回の電話番号をそのまま使う（サーバーに残っている番号）
+let savedPhoneMasked = '';
 let selectedShift = null;
 let quantity = 1;
 let currentShifts = [];
@@ -240,9 +246,13 @@ let selectedDate = null;
 let viewYear = 0;
 let viewMonth = 0;         // 1〜12
 let keepMsgOnce = false;   // 予約失敗のメッセージを、直後の再読み込みで消さないためのフラグ
+let openNoticeParts = null;
+let calendarLoaded = false;
+let lastMsg = null;        // 画面に出しているメッセージ { type, key, params }（言語を切り替えたときに作り直す）
 
-// GETリクエストでGASを呼ぶ（CORS回避のため）
+// GETリクエストでGASを呼ぶ（CORS回避のため）。いまの言語も一緒に送る（サーバーのメッセージ用）
 function callGAS(params) {
+  params = Object.assign({ lang: I18N.lang }, params);
   const query = Object.keys(params)
     .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); })
     .join('&');
@@ -252,6 +262,7 @@ function callGAS(params) {
 async function main() {
   try {
     await liff.init({ liffId: LIFF_ID });
+    try { I18N.adoptLineLanguage(liff.getLanguage()); } catch (le) {}
 
     if (!liff.isLoggedIn()) {
       liff.login();
@@ -265,42 +276,81 @@ async function main() {
     try {
       const friendship = await liff.getFriendship();
       if (!friendship.friendFlag) {
-        document.getElementById('loading').style.display = 'none';
-        document.getElementById('app').style.display = 'block';
-        showMessage('error', 'ご予約の前に、公式アカウントの友だち追加をお願いします。');
+        $('loading').style.display = 'none';
+        $('app').style.display = 'block';
+        showMessageKey('error', 'friendAsk');
         const btn = document.createElement('button');
-        btn.textContent = '友だち追加する';
+        btn.textContent = t('friendBtn');
+        btn.setAttribute('data-i18n', 'friendBtn');
         btn.className = 'submit';
         btn.onclick = function () {
           liff.openWindow({ url: 'https://line.me/R/ti/p/@493rwgms', external: false });
         };
-        document.getElementById('msgArea').appendChild(btn);
+        $('msgArea').appendChild(btn);
         return;
       }
     } catch (fe) {
       // getFriendshipが使えない場合はそのまま続行
     }
 
-    document.getElementById('loading').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
+    $('loading').style.display = 'none';
+    $('app').style.display = 'block';
 
-    document.getElementById('calPrev').addEventListener('click', function () { moveMonth(-1); });
-    document.getElementById('calNext').addEventListener('click', function () { moveMonth(1); });
-    document.getElementById('qtyMinus').addEventListener('click', function () { changeQty(-1); });
-    document.getElementById('qtyPlus').addEventListener('click', function () { changeQty(1); });
-    document.getElementById('submitBtn').addEventListener('click', submitReservation);
-    document.getElementById('cfOk').addEventListener('click', doReserve);
-    document.getElementById('cfCancel').addEventListener('click', function () { document.getElementById('cfBack').style.display = 'none'; });
-    document.getElementById('phoneChange').addEventListener('click', changePhone);
+    $('calPrev').addEventListener('click', function () { moveMonth(-1); });
+    $('calNext').addEventListener('click', function () { moveMonth(1); });
+    $('qtyMinus').addEventListener('click', function () { changeQty(-1); });
+    $('qtyPlus').addEventListener('click', function () { changeQty(1); });
+    $('submitBtn').addEventListener('click', submitReservation);
+    $('cfOk').addEventListener('click', doReserve);
+    $('cfCancel').addEventListener('click', function () { $('cfBack').style.display = 'none'; });
+    $('phoneChange').addEventListener('click', changePhone);
     setupNameInput();
     setupPhoneInput();
     loadSavedCustomer();
+    renderPrice();
+    refreshNameHint();
+    refreshPhoneHint();
 
     await loadCalendar();
   } catch (e) {
-    document.getElementById('loading').style.display = 'block';
-    document.getElementById('loading').textContent = '読み込みに失敗しました。LINEアプリから開き直してください。';
+    $('loading').style.display = 'block';
+    $('loading').textContent = t('loadFail');
   }
+}
+
+// 言語を切り替えたときに、画面の文言を作り直す
+window.onLangChange = function () {
+  renderPrice();
+  refreshNameHint();
+  refreshPhoneHint();
+  if (savedPhoneMasked) $('phoneSavedText').textContent = t('phoneSavedText', { p: savedPhoneMasked });
+  if (lastMsg) showMessageKey(lastMsg.type, lastMsg.key, lastMsg.params);
+  renderOpenNotice();
+  if (calendarLoaded && todayStr) {
+    renderCalendar();
+    if (selectedDate) $('selectedNote').textContent = t('selectedDate', { d: I18N.fmtDate(selectedDate) });
+    if (currentShifts.length) {
+      renderShifts(true);
+      if (selectedShift) {
+        const cur = $('pickupSelect').value;
+        buildPickupOptions(selectedShift, cur);
+        updateQtyView();
+      }
+    }
+  }
+  if ($('cfBack').style.display !== 'none') fillConfirm();
+};
+
+function renderPrice() { $('priceHead').textContent = t('priceHead', { p: yen(price) }); }
+
+function renderOpenNotice() {
+  const el = $('openNotice');
+  if (!openNoticeParts) { el.textContent = ''; return; }
+  const p = openNoticeParts;
+  el.textContent = '※' + (I18N.lang === 'en'
+    ? 'Reservations for ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][p.nextMonth - 1] +
+      ' open on ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][p.openMonth - 1] + ' ' + p.openDay + ' at 0:00 (midnight).'
+    : p.nextMonth + '月分のご予約は、' + p.openMonth + '月' + p.openDay + '日の0:00から受け付けます。');
 }
 
 /* ---------------- カレンダー ---------------- */
@@ -312,7 +362,8 @@ async function loadCalendar() {
 
     todayStr = data.today;
     lastDateStr = data.lastDate;
-    document.getElementById('openNotice').textContent = data.openNotice ? '※' + data.openNotice : '';
+    openNoticeParts = data.openNoticeParts || null;
+    renderOpenNotice();
     maxPerPerson = data.maxPerPerson || MAX_PER_PERSON;
     calendar = {};
     data.days.forEach(function (d) { calendar[d.date] = d; });
@@ -330,17 +381,18 @@ async function loadCalendar() {
     const base = selectedDate || todayStr;
     viewYear = Number(base.slice(0, 4));
     viewMonth = Number(base.slice(5, 7));
+    calendarLoaded = true;
     renderCalendar();
 
     if (selectedDate) {
       loadAvailability(selectedDate);
     } else {
-      document.getElementById('shiftCard').style.display = 'none';
-      document.getElementById('qtyCard').style.display = 'none';
-      showMessage('error', '現在、予約できる日がありません。');
+      $('shiftCard').style.display = 'none';
+      $('qtyCard').style.display = 'none';
+      showMessageKey('error', 'noDays');
     }
   } catch (e) {
-    showMessage('error', 'カレンダーの取得に失敗しました。LINEアプリから開き直してください。');
+    showMessageKey('error', 'calFail');
   }
 }
 
@@ -363,17 +415,17 @@ function moveMonth(delta) {
 }
 
 function renderCalendar() {
-  document.getElementById('calTitle').textContent = viewYear + '年' + viewMonth + '月';
+  $('calTitle').textContent = I18N.calTitle(viewYear, viewMonth);
 
   const minKey = monthKey(Number(todayStr.slice(0, 4)), Number(todayStr.slice(5, 7)));
   const maxKey = monthKey(Number(lastDateStr.slice(0, 4)), Number(lastDateStr.slice(5, 7)));
-  document.getElementById('calPrev').disabled = monthKey(viewYear, viewMonth) <= minKey;
-  document.getElementById('calNext').disabled = monthKey(viewYear, viewMonth) >= maxKey;
+  $('calPrev').disabled = monthKey(viewYear, viewMonth) <= minKey;
+  $('calNext').disabled = monthKey(viewYear, viewMonth) >= maxKey;
 
-  const grid = document.getElementById('calGrid');
+  const grid = $('calGrid');
   grid.innerHTML = '';
 
-  const dows = ['日', '月', '火', '水', '木', '金', '土'];
+  const dows = t('dow');
   dows.forEach(function (w, i) {
     const el = document.createElement('div');
     el.className = 'cal-dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '');
@@ -399,7 +451,7 @@ function renderCalendar() {
     const btn = document.createElement('button');
     btn.textContent = d;
     if (info && (info.reason === 'holiday' || info.reason === 'full')) {
-      btn.innerHTML = d + '<span style="display:block;font-size:9px;line-height:1;">' + (info.reason === 'full' ? '完売' : '休') + '</span>';
+      btn.innerHTML = d + '<span style="display:block;font-size:9px;line-height:1;">' + (info.reason === 'full' ? t('badgeFull') : t('badgeHoliday')) + '</span>';
     }
     let cls = 'cal-day';
     if (!ok) cls += ' off';
@@ -416,15 +468,9 @@ function renderCalendar() {
   }
 }
 
-function formatDateJp(s) {
-  const y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)), d = Number(s.slice(8, 10));
-  const w = ['日', '月', '火', '水', '木', '金', '土'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  return m + '月' + d + '日（' + w + '）';
-}
-
 function selectDate(ds) {
   selectedDate = ds;
-  document.getElementById('msgArea').innerHTML = '';
+  clearMessage();
   renderCalendar();
   loadAvailability(ds);
 }
@@ -432,12 +478,12 @@ function selectDate(ds) {
 /* ---------------- 便・個数 ---------------- */
 
 async function loadAvailability(dateStr) {
-  document.getElementById('shiftCard').style.display = 'none';
-  document.getElementById('qtyCard').style.display = 'none';
-  document.getElementById('pickupCard').style.display = 'none';
+  $('shiftCard').style.display = 'none';
+  $('qtyCard').style.display = 'none';
+  $('pickupCard').style.display = 'none';
   selectedShift = null;
-  document.getElementById('stockBox').style.display = 'none';
-  document.getElementById('dateNote').textContent = '選択中：' + formatDateJp(dateStr);
+  $('stockBox').style.display = 'none';
+  $('selectedNote').textContent = t('selectedDate', { d: I18N.fmtDate(dateStr) });
 
   try {
     const data = await callGAS({ action: 'getAvailability', date: dateStr, userId: userId });
@@ -448,11 +494,11 @@ async function loadAvailability(dateStr) {
     if (data.rules) rules = data.rules;
     if (data.price) {
       price = data.price;
-      document.getElementById('headPrice').textContent = yen(price);
+      renderPrice();
     }
     renderShifts();
   } catch (e) {
-    showMessage('error', '在庫情報の取得に失敗しました');
+    showMessageKey('error', 'stockFail');
   }
 }
 
@@ -460,56 +506,58 @@ function remainingForMe() {
   return Math.max(0, maxPerPerson - myCount);
 }
 
-function renderShifts() {
-  const list = document.getElementById('shiftList');
+// quiet=true：メッセージ欄には触らない（言語を切り替えたときなど）
+function renderShifts(quiet) {
+  const list = $('shiftList');
   list.innerHTML = '';
   const limitReached = remainingForMe() <= 0;
 
   currentShifts.forEach(function (s) {
     const disabled = s.closed || limitReached;
     const div = document.createElement('div');
-    div.className = 'shift-option' + (disabled ? ' disabled' : '');
+    div.className = 'shift-option' + (disabled ? ' disabled' : '') + (selectedShift && selectedShift.name === s.name ? ' selected' : '');
     div.innerHTML =
       '<div>' +
-        '<div class="shift-name">' + s.name + '（' + formatTime(s.startTime) + '〜）</div>' +
-        '<div class="shift-remain">' + remainText(s) + '</div>' +
+        '<div class="shift-name">' + esc(t('shiftLine', { n: I18N.shiftName(s.name), t: formatTime(s.startTime) })) + '</div>' +
+        '<div class="shift-remain">' + esc(remainText(s)) + '</div>' +
       '</div>';
     if (!disabled) {
       div.addEventListener('click', function () { selectShift(s, div); });
     }
     list.appendChild(div);
   });
-  document.getElementById('shiftCard').style.display = 'block';
+  $('shiftCard').style.display = 'block';
   renderStockSummary();
 
+  if (quiet) return;
   if (keepMsgOnce) { keepMsgOnce = false; return; }
 
   if (limitReached) {
-    showMessage('error', 'この日は1人様' + maxPerPerson + '本までです。すでに' + myCount + '本ご予約済みのため、これ以上ご予約いただけません。');
+    showMessageKey('error', 'limitReached', { m: maxPerPerson, c: myCount });
   } else if (myCount > 0) {
-    showMessage('success', 'この日はすでに' + myCount + '本ご予約済みです。あと' + remainingForMe() + '本までご予約いただけます。');
+    showMessageKey('success', 'alreadyHave', { c: myCount, r: remainingForMe() });
   } else {
-    document.getElementById('msgArea').innerHTML = '';
+    clearMessage();
   }
 }
 
 // 便ごとの残り本数の表示文字
 function remainText(s) {
-  if (s.remaining <= 0) return '完売';
-  if (s.closed) return '受付終了（残り ' + s.remaining + '個）';
-  return '残り ' + s.remaining + '個';
+  if (s.remaining <= 0) return t('soldOut');
+  if (s.closed) return t('closedRemain', { n: s.remaining });
+  return t('remain', { n: s.remaining });
 }
 
 // カレンダーの下に、選んだ日の各便の残り本数を表示する
 function renderStockSummary() {
-  document.getElementById('stockTitle').textContent = formatDateJp(selectedDate) + ' の残り本数';
-  const rows = document.getElementById('stockRows');
+  $('stockTitle').textContent = t('stockTitle', { d: I18N.fmtDate(selectedDate) });
+  const rows = $('stockRows');
   rows.innerHTML = '';
   currentShifts.forEach(function (s) {
     const row = document.createElement('div');
     row.className = 'stock-row';
     const left = document.createElement('span');
-    left.textContent = s.name + '（' + formatTime(s.startTime) + '〜）';
+    left.textContent = t('shiftLine', { n: I18N.shiftName(s.name), t: formatTime(s.startTime) });
     const right = document.createElement('span');
     right.className = 'v' + (s.remaining <= 0 ? ' zero' : (s.closed ? ' closed' : ''));
     right.textContent = remainText(s);
@@ -517,7 +565,7 @@ function renderStockSummary() {
     row.appendChild(right);
     rows.appendChild(row);
   });
-  document.getElementById('stockBox').style.display = 'block';
+  $('stockBox').style.display = 'block';
 }
 
 function formatTime(t) {
@@ -537,44 +585,43 @@ function selectShift(s, el) {
   el.classList.add('selected');
   quantity = 1;
   updateQtyView();
-  document.getElementById('qtyCard').style.display = 'block';
+  $('qtyCard').style.display = 'block';
   buildPickupOptions(s);
 }
 
-// 来店予定時刻の選択肢を、選んだ便の開始時刻から作る
-function buildPickupOptions(s) {
-  const sel = document.getElementById('pickupSelect');
+// 来店予定時刻の選択肢を、選んだ便の開始時刻から作る（keepValue：いまの選択を残す）
+function buildPickupOptions(s, keepValue) {
+  const sel = $('pickupSelect');
   sel.innerHTML = '';
   pickupDefault = (s.pickupOptions || [])[0] || '';      // 先頭 = その便の開始時刻
-  (s.pickupOptions || []).forEach(function (t) {
+  (s.pickupOptions || []).forEach(function (tm) {
     const o = document.createElement('option');
-    o.value = t;
-    o.textContent = t + ' ごろ' + (t === pickupDefault ? '（便の開始時刻）' : '');
+    o.value = tm;
+    o.textContent = t('pickupAround', { t: tm }) + (tm === pickupDefault ? t('pickupStart') : '');
     sel.appendChild(o);
   });
   const none = document.createElement('option');
   none.value = '';
-  none.textContent = '指定なし（' + rules.noPickupDeadline + 'までにお越しください）';
+  none.textContent = t('pickupNone', { l: rules.noPickupDeadline });
   sel.appendChild(none);
-  sel.value = pickupDefault;                              // 初期値は、その便の開始時刻
-  document.getElementById('pickupCard').style.display = 'block';
+  sel.value = (keepValue !== undefined) ? keepValue : pickupDefault;   // 初期値は、その便の開始時刻
+  $('pickupCard').style.display = 'block';
   updatePickupHint();
   sel.onchange = updatePickupHint;
 }
 
 // 選んだ時刻に応じて、受け取り期限の案内を出す
 function updatePickupHint() {
-  const v = document.getElementById('pickupSelect').value;
-  const hint = document.getElementById('pickupHint');
+  const v = $('pickupSelect').value;
+  const hint = $('pickupHint');
   const limit = rules.noPickupDeadline;   // 最終受け取りは、時間指定の有無にかかわらず同じ
   hint.textContent =
-    (v && v === pickupDefault ? 'ご予約の便の開始時刻（' + v + '）が入っています。遅れて来店される場合は、時刻を変更してください。' : '') +
-    '受け取り期限は ' + limit + ' までです。期限を過ぎると自動でキャンセルとなり、商品は店頭で販売します。' +
-    '来店予定時刻は、予定の時刻より前なら「予約確認」から変更できます。';
+    (v && v === pickupDefault ? t('pickupHintDefault', { v: v }) : '') +
+    t('pickupHintMain', { l: limit });
 }
 
-function toMin(t) {
-  const p = t.split(':');
+function toMin(tm) {
+  const p = tm.split(':');
   return Number(p[0]) * 60 + Number(p[1]);
 }
 
@@ -584,13 +631,11 @@ function changeQty(delta) {
 }
 
 function updateQtyView() {
-  document.getElementById('qtyValue').textContent = quantity;
-  document.getElementById('qtyMinus').disabled = quantity <= 1;
-  document.getElementById('qtyPlus').disabled = quantity >= maxQty();
-  document.getElementById('qtyPrice').innerHTML =
-    '1個 ' + yen(price) + '円 × ' + quantity + '個 ＝ 合計 <b>' + yen(price * quantity) + '円</b>（税込）';
-  document.getElementById('qtyNote').textContent =
-    '1人様、同じ日に全便合わせて' + maxPerPerson + '本までです（この日はあと' + remainingForMe() + '本）';
+  $('qtyValue').textContent = quantity;
+  $('qtyMinus').disabled = quantity <= 1;
+  $('qtyPlus').disabled = quantity >= maxQty();
+  $('qtyPrice').innerHTML = t('qtyPrice', { p: yen(price), q: quantity, a: yen(price * quantity) });
+  $('qtyNote').textContent = t('qtyNote', { m: maxPerPerson, r: remainingForMe() });
 }
 
 /* ---------------- 名前・電話番号の保存（この端末のみ） ---------------- */
@@ -602,9 +647,9 @@ function loadSavedCustomer() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw);
-    if (saved.name && isKatakanaName(toKatakana(saved.name).trim())) document.getElementById('nameInput').value = toKatakana(saved.name).trim();
+    if (saved.name && isValidName(toKatakana(saved.name).trim())) $('nameInput').value = toKatakana(saved.name).trim();
     if (saved.phone) {
-      const phoneEl = document.getElementById('phoneInput');
+      const phoneEl = $('phoneInput');
       phoneEl.value = cleanPhone(saved.phone);
       phoneEl.dispatchEvent(new Event('input'));
     }
@@ -621,7 +666,7 @@ function saveCustomer(name, phone) {
   }
 }
 
-/* ---------------- お名前（カタカナ） ---------------- */
+/* ---------------- お名前（日本語：カタカナ ／ English：英字もOK） ---------------- */
 
 // ひらがな→カタカナ、全角英数の空白をそろえる
 function toKatakana(str) {
@@ -631,24 +676,34 @@ function toKatakana(str) {
 function isKatakanaName(v) {
   return /^[ァ-ヶー・ヽヾ ]+$/.test(v) && v.length <= 40;
 }
+// English表示のときだけ、英字（A-Z、スペース、ピリオド、アポストロフィ、ハイフン）も使える
+function isLatinName(v) {
+  return /^[A-Za-z][A-Za-z .'\-]*$/.test(v) && v.length <= 40;
+}
+function isValidName(v) {
+  return isKatakanaName(v) || (I18N.lang === 'en' && isLatinName(v));
+}
+function refreshNameHint() {
+  const input = $('nameInput');
+  const hint = $('nameHint');
+  const v = toKatakana(input.value).trim();
+  if (!v) { hint.className = 'hint'; hint.textContent = t('nameHint'); return; }
+  if (isValidName(v)) { hint.className = 'hint'; hint.textContent = t('nameOk'); }
+  else { hint.className = 'hint err'; hint.textContent = t('nameErr'); }
+}
 function setupNameInput() {
-  const input = document.getElementById('nameInput');
-  const hint = document.getElementById('nameHint');
-  const base = hint.textContent;
+  const input = $('nameInput');
   let composing = false;
-  function refresh(final) {
+  function refresh() {
     if (composing) return;
     const conv = toKatakana(input.value);
     if (input.value !== conv) input.value = conv;
-    const v = conv.trim();
-    if (!v) { hint.className = 'hint'; hint.textContent = base; return; }
-    if (isKatakanaName(v)) { hint.className = 'hint'; hint.textContent = '✓ カタカナで入力されています'; }
-    else { hint.className = 'hint err'; hint.textContent = 'カタカナで入力してください（漢字・英字は使えません）。例：ヤマダ タロウ'; }
+    refreshNameHint();
   }
   input.addEventListener('compositionstart', function () { composing = true; });
   input.addEventListener('compositionend', function () { composing = false; refresh(); });
   input.addEventListener('input', function () { refresh(); });
-  input.addEventListener('blur', function () { refresh(true); });
+  input.addEventListener('blur', function () { refresh(); });
 }
 
 /* ---------------- 前回の入力の自動入力（サーバー保存） ---------------- */
@@ -657,22 +712,23 @@ let profileApplied = false;
 function applyProfile(pf) {
   if (profileApplied || !pf) return;     // 最初の1回だけ（入力中の内容を上書きしない）
   profileApplied = true;
-  const nameEl = document.getElementById('nameInput');
+  const nameEl = $('nameInput');
   if (pf.name && !nameEl.value.trim()) { nameEl.value = pf.name; nameEl.dispatchEvent(new Event('input')); }
   if (pf.phoneMasked) {
     reusePhone = true;
-    document.getElementById('phoneSavedText').textContent = '電話番号：' + pf.phoneMasked;
-    document.getElementById('phoneSaved').style.display = 'block';
-    document.getElementById('phoneInput').style.display = 'none';
-    document.getElementById('phoneHint').style.display = 'none';
+    savedPhoneMasked = pf.phoneMasked;
+    $('phoneSavedText').textContent = t('phoneSavedText', { p: pf.phoneMasked });
+    $('phoneSaved').style.display = 'block';
+    $('phoneInput').style.display = 'none';
+    $('phoneHint').style.display = 'none';
   }
 }
 function changePhone() {
   reusePhone = false;
-  document.getElementById('phoneSaved').style.display = 'none';
-  const el = document.getElementById('phoneInput');
+  $('phoneSaved').style.display = 'none';
+  const el = $('phoneInput');
   el.value = ''; el.style.display = ''; el.focus();
-  document.getElementById('phoneHint').style.display = '';
+  $('phoneHint').style.display = '';
 }
 
 /* ---------------- 電話番号 ---------------- */
@@ -690,71 +746,92 @@ function isValidPhone(p) {
   return /^0[5789]0\d{8}$/.test(p) || /^0(?![5789]0)[1-9]\d{8}$/.test(p);
 }
 
+function refreshPhoneHint() {
+  const hint = $('phoneHint');
+  const cleaned = cleanPhone($('phoneInput').value);
+  if (cleaned.length === 0) {
+    hint.className = 'hint';
+    hint.textContent = t('phoneHint');
+  } else if (isValidPhone(cleaned)) {
+    hint.className = 'hint';
+    hint.textContent = t('phoneOk');
+  } else {
+    hint.className = 'hint err';
+    hint.textContent = t('phoneErr');
+  }
+}
+
 function setupPhoneInput() {
-  const input = document.getElementById('phoneInput');
-  const hint = document.getElementById('phoneHint');
+  const input = $('phoneInput');
   input.addEventListener('input', function () {
     const cleaned = cleanPhone(input.value);
     if (input.value !== cleaned) input.value = cleaned;
-    if (cleaned.length === 0) {
-      hint.className = 'hint';
-      hint.textContent = 'ハイフンなしの数字で入力してください（携帯は11桁、固定電話は10桁）';
-    } else if (isValidPhone(cleaned)) {
-      hint.className = 'hint';
-      hint.textContent = '✓ 電話番号の形式は正しいです';
-    } else {
-      hint.className = 'hint err';
-      hint.textContent = '電話番号が正しくありません（携帯は 090/080/070/050 から始まる11桁、固定電話は 0 から始まる10桁）';
-    }
+    refreshPhoneHint();
   });
 }
 
 /* ---------------- 予約送信 ---------------- */
 
-function showMessage(type, text) {
-  document.getElementById('msgArea').innerHTML = '<div class="msg ' + type + '">' + text + '</div>';
+// メッセージ欄：文言のキーを覚えておき、言語を切り替えたときに作り直す
+function showMessageKey(type, key, params) {
+  lastMsg = { type: type, key: key, params: params };
+  $('msgArea').innerHTML = '<div class="msg ' + type + '">' + esc(t(key, params)) + '</div>';
+}
+// サーバーから返ってきた文言など、そのまま出すとき
+function showMessageText(type, text) {
+  lastMsg = null;
+  $('msgArea').innerHTML = '<div class="msg ' + type + '">' + esc(text) + '</div>';
+}
+function clearMessage() {
+  lastMsg = null;
+  $('msgArea').innerHTML = '';
+}
+
+function currentName() { return toKatakana($('nameInput').value).trim(); }
+
+// 入力チェック。問題があればメッセージを出して false
+function validateForm() {
+  const name = currentName();
+  const phone = cleanPhone($('phoneInput').value);
+  if (!selectedDate) { showMessageKey('error', 'errDate'); return false; }
+  if (!selectedShift) { showMessageKey('error', 'errShift'); return false; }
+  if (!name) { showMessageKey('error', 'errNameEmpty'); return false; }
+  if (!isValidName(name)) { showMessageKey('error', 'errNameBad'); return false; }
+  if (!reusePhone && !phone) { showMessageKey('error', 'errPhoneEmpty'); return false; }
+  if (!reusePhone && !isValidPhone(phone)) { showMessageKey('error', 'errPhoneBad'); return false; }
+  return true;
+}
+
+// 確認画面の「予約内容」
+function fillConfirm() {
+  if (!selectedDate || !selectedShift) return;
+  const pk = $('pickupSelect').value;
+  $('cfSummary').innerHTML =
+    esc(t('cfDateShift', { d: I18N.fmtDate(selectedDate), s: I18N.shiftName(selectedShift.name) })) + '<br>' +
+    esc(t('cfQtyAmt', { q: quantity, a: yen(quantity * price) })) + '<br>' +
+    esc(t('cfArrive', { t: pk ? t('cfArriveAround', { t: pk }) : t('cfNoPref') })) + '<br>' +
+    esc(t('cfName', { n: currentName() }));
 }
 
 // 「この内容で予約する」→ 内容チェック → お知らせの確認 → 確定
 function submitReservation() {
-  const name = toKatakana(document.getElementById('nameInput').value).trim();
-  const phone = cleanPhone(document.getElementById('phoneInput').value);
-  if (!selectedDate) { showMessage('error', '受け取り日を選択してください'); return; }
-  if (!selectedShift) { showMessage('error', '受け取り便を選択してください'); return; }
-  if (!name) { showMessage('error', 'お名前をカタカナで入力してください'); return; }
-  if (!isKatakanaName(name)) { showMessage('error', 'お名前はカタカナで入力してください（漢字・英字は使えません）。例：ヤマダ タロウ'); return; }
-  if (!reusePhone && !phone) { showMessage('error', '電話番号を入力してください'); return; }
-  if (!reusePhone && !isValidPhone(phone)) {
-    showMessage('error', '電話番号が正しくありません。ハイフンなしの数字で入力してください（携帯は11桁、固定電話は10桁）。');
-    return;
-  }
-  document.getElementById('msgArea').innerHTML = '';
-  const pk = document.getElementById('pickupSelect').value;
-  document.getElementById('cfSummary').innerHTML =
-    esc(formatDateJp(selectedDate)) + '　' + esc(selectedShift.name) + '<br>' + quantity + '個　' + yen(quantity * price) + '円（税込）<br>' +
-    '来店予定：' + (pk ? esc(pk) + ' ごろ' : '指定なし') + '<br>お名前：' + esc(name);
-  document.getElementById('cfBack').style.display = 'flex';
+  if (!validateForm()) return;
+  clearMessage();
+  fillConfirm();
+  $('cfBack').style.display = 'flex';
 }
 
-function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 async function doReserve() {
-  document.getElementById('cfBack').style.display = 'none';
-  const name = toKatakana(document.getElementById('nameInput').value).trim();
-  const phone = cleanPhone(document.getElementById('phoneInput').value);
+  $('cfBack').style.display = 'none';
+  const name = currentName();
+  const phone = cleanPhone($('phoneInput').value);
+  if (!validateForm()) return;
 
-  if (!selectedDate) { showMessage('error', '受け取り日を選択してください'); return; }
-  if (!selectedShift) { showMessage('error', '受け取り便を選択してください'); return; }
-  if (!name) { showMessage('error', 'お名前を入力してください'); return; }
-  if (!reusePhone && !phone) { showMessage('error', '電話番号を入力してください'); return; }
-  if (!reusePhone && !isValidPhone(phone)) {
-    showMessage('error', '電話番号が正しくありません。ハイフンなしの数字で入力してください（携帯は11桁、固定電話は10桁）。');
-    return;
-  }
-
-  const btn = document.getElementById('submitBtn');
+  const btn = $('submitBtn');
   btn.disabled = true;
-  btn.textContent = '送信中...';
+  btn.textContent = t('sending');
 
   try {
     const data = await callGAS({
@@ -766,25 +843,25 @@ async function doReserve() {
       date: selectedDate,
       shift: selectedShift.name,
       quantity: quantity,
-      pickupTime: document.getElementById('pickupSelect').value
+      pickupTime: $('pickupSelect').value
     });
 
     if (data.success) {
       saveCustomer(name, reusePhone ? '' : phone);
-      showMessage('success', 'ご予約が完了しました！LINEに確認メッセージが届きます。');
+      showMessageKey('success', 'done');
       setTimeout(function () { liff.closeWindow(); }, 2500);
     } else {
-      showMessage('error', data.error || '予約に失敗しました');
+      if (data.error) showMessageText('error', data.error); else showMessageKey('error', 'failReserve');
       btn.disabled = false;
-      btn.textContent = 'この内容で予約する';
+      btn.textContent = t('submit');
       // 在庫やカレンダーの状態が変わっている可能性があるので読み直す（エラー表示は残す）
       keepMsgOnce = true;
       loadCalendar();
     }
   } catch (e) {
-    showMessage('error', '現在、混み合っているか、通信が不安定です。少し時間をおいて、もう一度お試しください。');
+    showMessageKey('error', 'netFail');
     btn.disabled = false;
-    btn.textContent = 'この内容で予約する';
+    btn.textContent = t('submit');
   }
 }
 

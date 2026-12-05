@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ご予約の確認・キャンセル</title>
+<title data-i18n-title="myTitle">ご予約の確認・キャンセル</title>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="i18n.js"></script>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -14,6 +15,8 @@
     padding: 16px;
     color: #333;
   }
+  .lang-row { text-align: right; margin: -4px 0 4px; }
+  .lang-btn { padding: 5px 12px; border: 1px solid #06C755; border-radius: 999px; background: #fff; color: #06a047; font-size: 12px; font-weight: bold; cursor: pointer; }
   h1 { font-size: 20px; text-align: center; margin-bottom: 4px; }
   .subtitle { text-align: center; color: #888; font-size: 13px; margin-bottom: 20px; }
   .card {
@@ -56,25 +59,29 @@
 </head>
 <body>
 
-<div id="loading" class="loading">読み込み中...</div>
+<div id="loading" class="loading" data-i18n="loading">読み込み中...</div>
 <div id="app" style="display:none;">
-  <h1>ご予約の確認・キャンセル</h1>
-  <div class="subtitle">明太フランス</div>
+  <div class="lang-row"><button type="button" id="langBtn" class="lang-btn">English</button></div>
+  <h1 data-i18n="myTitle">ご予約の確認・キャンセル</h1>
+  <div class="subtitle" data-i18n="mySub">明太フランス</div>
   <div id="msgArea"></div>
   <div id="list"></div>
-  <a class="link" href="https://liff.line.me/2010599952-MaUdLuhq">新しく予約する</a>
+  <a class="link" href="https://liff.line.me/2010599952-MaUdLuhq" data-i18n="newRes">新しく予約する</a>
 </div>
 
 <script>
 const LIFF_ID = '2010599952-MaUdLuhq';
 // ★ 馬場FLATの電話番号（例：'03-1234-5678'）。空のままだと電話ボタンは出ません。
 const STORE_TEL = '03-6205-5443';
-const STORE_TEL_HOURS = '受付時間 8:30〜19:00';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyo3bKfGoxZYOqFnWeqAutK36b5Lv2hlhOxhIVMVKyPvDknGUyIvis1dZntfQnl6xKosA/exec';
 
 let userId = null;
+let lastItems = null;      // 最後に取得した予約（言語を切り替えたときの再表示用）
+let lastMsg = null;        // 画面に出しているメッセージ { type, key, text }
 
+// GETリクエストでGASを呼ぶ。いまの言語も一緒に送る（サーバーのメッセージ用）
 function callGAS(params) {
+  params = Object.assign({ lang: I18N.lang }, params);
   const query = Object.keys(params)
     .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); })
     .join('&');
@@ -91,15 +98,21 @@ function esc(s) {
 function telHtml() {
   if (!STORE_TEL) return '';
   const num = STORE_TEL.replace(/[^0-9+]/g, '');
-  return '<a class="tel" href="tel:' + esc(num) + '">📞 馬場FLATに電話する<br><span class="telno">' + esc(STORE_TEL) + '</span></a>' +
-    '<div class="telhours">※' + esc(STORE_TEL_HOURS) + '（時間外はつながりません）</div>';
+  return '<a class="tel" href="tel:' + esc(num) + '">' + esc(t('telBtn')) + '<br><span class="telno">' + esc(STORE_TEL) + '</span></a>' +
+    '<div class="telhours">' + esc(t('telNote', { h: t('telHours') })) + '</div>';
 }
 
-function showMessage(type, text) {
-  const wantsTel = (type === 'error' && String(text).indexOf('お電話') >= 0);
+function renderMessage() {
+  if (!lastMsg) { document.getElementById('msgArea').innerHTML = ''; return; }
+  const text = lastMsg.key ? t(lastMsg.key) : lastMsg.text;
+  const wantsTel = (lastMsg.type === 'error' && (String(text).indexOf(t('wantsTelRe')) >= 0 || /お電話|call the store/i.test(String(text))));
   document.getElementById('msgArea').innerHTML =
-    '<div class="msg ' + type + '">' + esc(text) + (wantsTel ? telHtml() : '') + '</div>';
+    '<div class="msg ' + lastMsg.type + '">' + esc(text) + (wantsTel ? telHtml() : '') + '</div>';
 }
+// 文言のキーで出す（言語を切り替えたときに作り直せる）
+function showMessageKey(type, key) { lastMsg = { type: type, key: key }; renderMessage(); }
+// サーバーから返ってきた文言など、そのまま出すとき
+function showMessage(type, text) { lastMsg = { type: type, text: text }; renderMessage(); }
 
 // 日本時間の今日の日付(yyyy-MM-dd)と現在のHHmm
 function nowJst() {
@@ -113,16 +126,16 @@ function nowJst() {
   return { date: o.year + '-' + o.month + '-' + o.day, hhmm: hh + o.minute };
 }
 
-function formatDateJp(s) {
-  const p = s.split('-');
-  const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-  const w = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
-  return Number(p[1]) + '月' + Number(p[2]) + '日（' + w + '）';
-}
+// 言語を切り替えたときに、画面を作り直す
+window.onLangChange = function () {
+  renderMessage();
+  if (lastItems) render(lastItems);
+};
 
 async function main() {
   try {
     await liff.init({ liffId: LIFF_ID });
+    try { I18N.adoptLineLanguage(liff.getLanguage()); } catch (le) {}
     if (!liff.isLoggedIn()) {
       liff.login();
       return;
@@ -134,35 +147,39 @@ async function main() {
     document.getElementById('app').style.display = 'block';
     await loadList();
   } catch (e) {
-    document.getElementById('loading').textContent = '読み込みに失敗しました。LINEアプリから開き直してください。';
+    document.getElementById('loading').textContent = t('loadFail');
   }
 }
 
 async function loadList() {
   const list = document.getElementById('list');
-  list.innerHTML = '<div class="loading">読み込み中...</div>';
+  list.innerHTML = '<div class="loading">' + esc(t('loading')) + '</div>';
   try {
     const data = await callGAS({ action: 'myReservations', userId: userId });
     if (!data.success) {
       list.innerHTML = '';
-      showMessage('error', data.error || '予約の取得に失敗しました');
+      if (data.error) showMessage('error', data.error); else showMessageKey('error', 'myFetchFail');
       return;
     }
-    render(data.reservations || []);
+    lastItems = data.reservations || [];
+    render(lastItems);
   } catch (e) {
     list.innerHTML = '';
-    showMessage('error', '通信エラーが発生しました');
+    showMessageKey('error', 'netFail');
   }
 }
+
+const byId = {};
 
 function render(items) {
   const list = document.getElementById('list');
   list.innerHTML = '';
   if (items.length === 0) {
-    list.innerHTML = '<div class="empty">現在、ご予約はありません。</div>';
+    list.innerHTML = '<div class="empty">' + esc(t('myEmpty')) + '</div>';
     return;
   }
   const now = nowJst();
+  const loc = I18N.lang === 'en' ? 'en-US' : 'ja-JP';
 
   items.forEach(function (r) {
     const id = r['予約ID'];
@@ -172,18 +189,18 @@ function render(items) {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML =
-      '<div class="r-date">' + esc(formatDateJp(date)) + '　' + esc(r['便']) + '</div>' +
-      '<div class="r-line">個数：' + esc(r['個数']) + '個</div>' +
-      (r['合計金額'] ? '<div class="r-line">金額：' + esc(Number(r['単価']).toLocaleString('ja-JP')) + '円 × ' + esc(r['個数']) + '個 ＝ <b>' + esc(Number(r['合計金額']).toLocaleString('ja-JP')) + '円</b>（税込・お支払いは店頭で）</div>' : '') +
-      '<div class="r-line">来店予定：' + (r['来店予定時刻'] ? esc(r['来店予定時刻']) + 'ごろ' : '指定なし') + '</div>' +
-      '<div class="r-line">受け取り期限：' + esc(r['受け取り期限']) + 'まで（過ぎると自動でキャンセルになります）</div>' +
-      '<div class="r-line">お名前：' + esc(r['お名前']) + ' 様</div>' +
-      '<div class="r-id">予約番号：' + esc(id) + '</div>' +
+      '<div class="r-date">' + esc(I18N.fmtDate(date)) + '　' + esc(I18N.shiftName(r['便'])) + '</div>' +
+      '<div class="r-line">' + esc(t('myQty', { q: r['個数'] })) + '</div>' +
+      (r['合計金額'] ? '<div class="r-line">' + t('myMoney', { p: esc(Number(r['単価']).toLocaleString(loc)), q: esc(r['個数']), a: esc(Number(r['合計金額']).toLocaleString(loc)) }) + '</div>' : '') +
+      '<div class="r-line">' + esc(t('myArrive', { t: r['来店予定時刻'] ? t('cfArriveAround', { t: r['来店予定時刻'] }) : t('cfNoPref') })) + '</div>' +
+      '<div class="r-line">' + esc(t('myDeadline', { t: r['受け取り期限'] })) + '</div>' +
+      '<div class="r-line">' + esc(t('myName', { n: r['お名前'] })) + '</div>' +
+      '<div class="r-id">' + esc(t('myId', { i: id })) + '</div>' +
       '<div class="actions"></div>';
 
     const actions = card.querySelector('.actions');
     if (r['お渡し日時']) {
-      actions.innerHTML = '<div class="note" style="color:#1e7e34;font-size:14px;">お渡し済みです（' + esc(String(r['お渡し日時']).slice(-5)) + '）</div>';
+      actions.innerHTML = '<div class="note" style="color:#1e7e34;font-size:14px;">' + esc(t('myHanded', { t: String(r['お渡し日時']).slice(-5) })) + '</div>';
       list.appendChild(card);
       return;
     }
@@ -192,8 +209,6 @@ function render(items) {
     list.appendChild(card);
   });
 }
-
-const byId = {};
 
 // 予約ごとのボタン（来店予定時刻の変更／キャンセル）を表示する
 function showActions(actions, id) {
@@ -204,20 +219,20 @@ function showActions(actions, id) {
   if (r.canChangePickup) {
     const b = document.createElement('button');
     b.className = 'btn change';
-    b.textContent = '来店予定時刻を変更する';
+    b.textContent = t('myChangeBtn');
     b.addEventListener('click', function () { showChange(actions, id); });
     actions.appendChild(b);
   } else {
     const n = document.createElement('div');
     n.className = 'note';
-    n.textContent = '来店予定時刻を過ぎているため、時刻の変更はできません。';
+    n.textContent = t('myCantChange');
     actions.appendChild(n);
   }
 
   if (info.locked) {
     const n2 = document.createElement('div');
     n2.className = 'note';
-    n2.textContent = '当日朝7時を過ぎているため、アプリからはキャンセルできません。お手数ですが店舗にお電話ください。';
+    n2.textContent = t('myLocked');
     actions.appendChild(n2);
     if (STORE_TEL) {
       const w = document.createElement('div');
@@ -227,7 +242,7 @@ function showActions(actions, id) {
   } else {
     const c = document.createElement('button');
     c.className = 'btn cancel';
-    c.textContent = 'この予約をキャンセルする';
+    c.textContent = t('myCancelBtn');
     c.addEventListener('click', function () { showConfirm(actions, id); });
     actions.appendChild(c);
   }
@@ -237,8 +252,8 @@ function showCancelButton(actions, id) {
   showActions(actions, id);
 }
 
-function toMin(t) {
-  const p = String(t).split(':');
+function toMin(tm) {
+  const p = String(tm).split(':');
   return Number(p[0]) * 60 + Number(p[1]);
 }
 
@@ -250,18 +265,18 @@ function showChange(actions, id) {
   const isToday = r['受け取り日'] === now.date;
   const current = r['来店予定時刻'] || '';
 
-  let html = '<div class="r-line" style="margin-top:12px;font-weight:bold;">来店予定時刻</div><select class="pk" id="pk">';
+  let html = '<div class="r-line" style="margin-top:12px;font-weight:bold;">' + esc(t('myChangeTitle')) + '</div><select class="pk" id="pk">';
   if (!isToday || nowMin < toMin(r['noPickupDeadline'])) {
-    html += '<option value="">指定なし（' + esc(r['noPickupDeadline']) + 'までにお越しください）</option>';
+    html += '<option value="">' + esc(t('pickupNone', { l: r['noPickupDeadline'] })) + '</option>';
   }
-  (r['pickupOptions'] || []).forEach(function (t) {
-    if (isToday && toMin(t) <= nowMin) return;   // 当日は、いまより後の時刻だけ
-    html += '<option value="' + esc(t) + '"' + (t === current ? ' selected' : '') + '>' + esc(t) + ' ごろ</option>';
+  (r['pickupOptions'] || []).forEach(function (tm) {
+    if (isToday && toMin(tm) <= nowMin) return;   // 当日は、いまより後の時刻だけ
+    html += '<option value="' + esc(tm) + '"' + (tm === current ? ' selected' : '') + '>' + esc(t('pickupAround', { t: tm })) + '</option>';
   });
   html += '</select>' +
-    '<div class="r-line" style="margin-top:6px;">時刻を過ぎると変更できなくなります。最終お受け取り時間（17:00）を過ぎると、自動でキャンセルになります。</div>' +
-    '<button class="btn save" id="save">この時刻に変更する</button>' +
-    '<button class="btn back" id="no">戻る</button>';
+    '<div class="r-line" style="margin-top:6px;">' + esc(t('myChangeNote')) + '</div>' +
+    '<button class="btn save" id="save">' + esc(t('mySave')) + '</button>' +
+    '<button class="btn back" id="no">' + esc(t('back')) + '</button>';
   actions.innerHTML = html;
 
   actions.querySelector('#no').addEventListener('click', function () { showActions(actions, id); });
@@ -274,27 +289,27 @@ async function doChange(actions, id) {
   const value = actions.querySelector('#pk').value;
   save.disabled = true;
   no.disabled = true;
-  save.textContent = '処理中...';
+  save.textContent = t('processing');
   try {
     const data = await callGAS({ action: 'changePickup', userId: userId, reservationId: id, pickupTime: value });
     if (data.success) {
-      showMessage('success', '来店予定時刻を変更しました。LINEに確認メッセージが届きます。');
+      showMessageKey('success', 'myChanged');
       await loadList();
     } else {
-      showMessage('error', data.error || '変更に失敗しました');
+      if (data.error) showMessage('error', data.error); else showMessageKey('error', 'myChangeFail');
       await loadList();
     }
   } catch (e) {
-    showMessage('error', '通信エラーが発生しました');
+    showMessageKey('error', 'netFail');
     showActions(actions, id);
   }
 }
 
 function showConfirm(actions, id) {
   actions.innerHTML =
-    '<div class="r-line" style="margin-top:12px;font-weight:bold;">本当にキャンセルしますか？</div>' +
-    '<button class="btn danger" id="yes">はい、キャンセルする</button>' +
-    '<button class="btn back" id="no">戻る</button>';
+    '<div class="r-line" style="margin-top:12px;font-weight:bold;">' + esc(t('myConfirmQ')) + '</div>' +
+    '<button class="btn danger" id="yes">' + esc(t('myYes')) + '</button>' +
+    '<button class="btn back" id="no">' + esc(t('back')) + '</button>';
   actions.querySelector('#no').addEventListener('click', function () { showCancelButton(actions, id); });
   actions.querySelector('#yes').addEventListener('click', function () { doCancel(actions, id); });
 }
@@ -304,18 +319,18 @@ async function doCancel(actions, id) {
   const no = actions.querySelector('#no');
   yes.disabled = true;
   no.disabled = true;
-  yes.textContent = '処理中...';
+  yes.textContent = t('processing');
   try {
     const data = await callGAS({ action: 'cancel', userId: userId, reservationId: id });
     if (data.success) {
-      showMessage('success', 'キャンセルしました。LINEに確認メッセージが届きます。');
+      showMessageKey('success', 'myCancelled');
       await loadList();
     } else {
-      showMessage('error', data.error || 'キャンセルに失敗しました');
+      if (data.error) showMessage('error', data.error); else showMessageKey('error', 'myCancelFail');
       showCancelButton(actions, id);
     }
   } catch (e) {
-    showMessage('error', '通信エラーが発生しました');
+    showMessageKey('error', 'netFail');
     showCancelButton(actions, id);
   }
 }
