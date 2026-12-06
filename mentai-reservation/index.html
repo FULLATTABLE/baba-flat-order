@@ -308,6 +308,7 @@ async function main() {
     setupPhoneInput();
     loadSavedCustomer();
     renderPrice();
+    setPhoneKeyboard();
     refreshNameHint();
     refreshPhoneHint();
 
@@ -320,6 +321,7 @@ async function main() {
 
 // 言語を切り替えたときに、画面の文言を作り直す
 window.onLangChange = function () {
+  setPhoneKeyboard();
   renderPrice();
   refreshNameHint();
   refreshPhoneHint();
@@ -737,13 +739,21 @@ function toHalfWidth(str) {
   return str.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
 }
 
-// 数字だけを残し、最大11桁までにする
+// 数字だけを残す。日本の番号は最大11桁。English表示で「+」から始めたときは、海外の番号として最大15桁
 function cleanPhone(v) {
-  return toHalfWidth(v).replace(/[^0-9]/g, '').slice(0, 11);
+  const hw = toHalfWidth(v);
+  if (I18N.lang === 'en' && /^\s*\+/.test(hw)) return '+' + hw.replace(/[^0-9]/g, '').slice(0, 15);
+  return hw.replace(/[^0-9]/g, '').slice(0, 11);
 }
 
 function isValidPhone(p) {
-  return /^0[5789]0\d{8}$/.test(p) || /^0(?![5789]0)[1-9]\d{8}$/.test(p);
+  if (/^0[5789]0\d{8}$/.test(p) || /^0(?![5789]0)[1-9]\d{8}$/.test(p)) return true;
+  return I18N.lang === 'en' && /^\+[1-9]\d{7,14}$/.test(p);   // 海外の番号（English表示のときだけ）
+}
+
+// スマホのキーボード：日本語は数字、English は「+」も打てる電話用
+function setPhoneKeyboard() {
+  $('phoneInput').setAttribute('inputmode', I18N.lang === 'en' ? 'tel' : 'numeric');
 }
 
 function refreshPhoneHint() {
