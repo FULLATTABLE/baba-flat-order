@@ -1687,12 +1687,12 @@
   //
   // ▼ 設定方法
   //   1) script.google.com で新規プロジェクトを作り、このツールと一緒に渡したGASコードを貼り付ける
-  //   2) コード内の ACCESS_TOKEN を好きな合言葉に変更する
+  //   2) GASの「プロジェクトの設定」→ スクリプトプロパティ ACCESS_TOKEN に合言葉を設定する
   //   3) 「デプロイ」→「新しいデプロイ」→種類「ウェブアプリ」→実行ユーザー「自分」→
   //      アクセスできるユーザー「全員」でデプロイし、発行された /exec で終わるURLをコピーする
   //   4) 下のGAS_URLにそのURLを、GAS_TOKENに手順2と同じ合言葉を貼る
   var GAS_URL   = "https://script.google.com/macros/s/AKfycbzCTz-HnReahWp5lmN-ErQjoUsx2T4bEo5v47UF7Eho_aibPJV3xufg-sH8Eepd6PsrmQ/exec";
-  var GAS_TOKEN = "flatfactory"; // GAS側のACCESS_TOKENと必ず同じ値にする
+  var GAS_TOKEN = "ここに新しい合言葉"; // GAS側のスクリプトプロパティ ACCESS_TOKEN と必ず同じ値にする（マージ前にこの行を本当の値に書き換える）
   var cloudSyncEnabled = !!(GAS_URL && GAS_TOKEN);
   var cloudSeeded = false; // becomes true after this view's first pull, so we only ever
                             // seed an empty cloud doc once, not on every poll
