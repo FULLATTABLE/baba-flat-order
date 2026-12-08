@@ -2,7 +2,7 @@
 
 このリポジトリの画面が使っているGASウェブアプリのコードです。
 **ここに入っているコードだけが本番**、というルールで管理します。
-GASエディタで直接書き換えず、このフォルダで直して `clasp push` してください。
+GASエディタで直接書き換えず、下の「リリースの流れ」に沿って直してください。
 
 ## フォルダとGASプロジェクトの対応
 
@@ -14,24 +14,66 @@ GASエディタで直接書き換えず、このフォルダで直して `clasp 
 | `mentai-reservation/` | `mentai-reservation/*.html` | 明太F予約システム | `1FHP8csH7ZNz_XOPnxN3T1PaGssjN9q1xfquKUvtBvA11A3mRWPcb_iSU` | fullattable@gmail.com |
 | `staff-skill/` | `shift-app/skill-form/index.html` | 無題のプロジェクト（スタッフ技能登録） | `17IduvvvfgS2wtNBI1IMvntJsVgpApD53HcjK2KUUWx0vPUB8KwOsCkLZ` | isamu.nakajima@gmail.com |
 
-## 使い方（clasp）
+## リリースの流れ
+
+**ルール**
+- 本番のコードは、このリポジトリの `main` ブランチにあるものだけ
+- GASエディタで直接書き換えない（`clasp push` も `main` からだけ）
+- 変更は必ず「ブランチ → PR → レビュー（矢吹さん）→ マージ」を通す
+- デプロイ（ウェブアプリの更新）は、本番の動きを変えるときだけ
+- PCの `Documents\flat-gas` フォルダはもう使わない（最初の取り込み専用だった）
+
+### 準備（初回だけ）
 
 ```powershell
-# 初回だけ
 npm install -g @google/clasp
-clasp login
+clasp login          # isamu.nakajima@gmail.com でログイン
+cd $HOME\Documents
+git clone https://github.com/FULLATTABLE/baba-flat-order.git
+```
 
-# 本番のコードをGASから取ってくる（GASエディタで誰かが直したときなど）
+### 毎回の手順
+
+```powershell
+# 1. main を最新にして、作業用ブランチを切る
+cd $HOME\Documents\baba-flat-order
+git checkout main
+git pull
+git checkout -b fix-mentai-xxx
+
+# 2. GASの今のコードを取ってきて、mainとズレていないか確かめる
 cd gas\mentai-reservation
 clasp pull
+git status           # 何も変わっていなければOK。変わっていたら、GASエディタで直接直された分なので先に相談する
 
-# このフォルダのコードをGASに上げる
+# 3. コードを直してコミットし、PRを出す
+git add .
+git commit -m "明太: ○○を修正"
+git push -u origin fix-mentai-xxx
+#   → GitHubでPRを作る → レビューしてもらう → マージ
+
+# 4. マージされたら、main からGASに上げる
+cd $HOME\Documents\baba-flat-order
+git checkout main
+git pull
+cd gas\mentai-reservation
 clasp push
 ```
 
+### デプロイ（本番の動きを変えるときだけ）
+
+`clasp push` はGASのコード（HEAD）を更新するだけで、公開中のウェブアプリはまだ前のバージョンのままです。本番に反映するときは、
+
+1. GASエディタの「デプロイ」→「デプロイを管理」
+2. 今使っているデプロイの鉛筆マーク → バージョン「新バージョン」→「デプロイ」
+
+**「新しいデプロイ」は作らない**こと（ウェブアプリのURLが変わって、画面側が動かなくなります）。
+実行ユーザーは、そのGASのオーナーのアカウントで行うこと（例：明太フランス予約は fullattable@gmail.com）。
+
+### 注意
 - `.clasp.json`（スクリプトIDが書いてあるファイル）はコミットしてよい
 - `.clasprc.json`（clasp のログイン情報）は **絶対にコミットしない**（`.gitignore` 済み。通常はユーザーのホームフォルダにできる）
-- `clasp push` はコードを上げるだけで、ウェブアプリのURLは変わらない。本番に反映するには「デプロイを管理」で既存のデプロイを新しいバージョンに更新する（新しいデプロイを作るとURLが変わるので注意）
+- 秘密情報（キー・トークン・合言葉・PIN）はコードに書かず、下の置き場所に入れる
 
 ## 秘密情報の置き場所
 
