@@ -22,9 +22,10 @@ const MAX_PER_PERSON_PER_DAY = 3;
 const PRICE_PER_ITEM = 410;
 // 電話でスタッフがキャンセルしたとき、お客さんのLINEにお知らせを送るか（true：送る／false：送らない）
 const NOTIFY_ON_STAFF_CANCEL = true;
-// 来月分の予約を受け付け始める日（毎月この日の0:00から）。
-// 例：11/1〜11/14は11月分だけ、11/15 0:00から12月分も予約できる（1月分はまだ）。
+// 来月分の予約を受け付け始める日と時刻（毎月この日のこの時刻から）。
+// 例：11/1〜11/14は11月分だけ、11/15 8:30から12月分も予約できる（1月分はまだ）。
 const BOOKING_OPEN_DAY = 15;
+const BOOKING_OPEN_TIME = '8:30';
 
 // 「来店予定時刻」のルール
 const PICKUP_STEP_MIN = 30;          // 選択肢の刻み（分）
@@ -376,26 +377,29 @@ function getOrAddReserveColumn(headerName) {
 
 // 今日の時点で、予約できる最後の日（yyyy-MM-dd）を返す
 //   毎月1〜14日：今月末まで ／ 毎月15日〜：来月末まで
-function getLastBookableDate(todayStr) {
+//   nowMin：日本時間の「いま」が0時から何分か（省略すると、開始時刻を過ぎているものとして扱う）
+function getLastBookableDate(todayStr, nowMin) {
   const y = Number(todayStr.slice(0, 4));
   const m = Number(todayStr.slice(5, 7));          // 1〜12
   const d = Number(todayStr.slice(8, 10));
-  const monthsAhead = d >= BOOKING_OPEN_DAY ? 1 : 0;
+  const opened = d > BOOKING_OPEN_DAY ||
+    (d === BOOKING_OPEN_DAY && (nowMin === undefined || nowMin >= timeToMin(BOOKING_OPEN_TIME)));
+  const monthsAhead = opened ? 1 : 0;
   // 対象月の末日 = 翌月の0日
   const endDay = new Date(Date.UTC(y, m - 1 + monthsAhead + 1, 0));
   return Utilities.formatDate(endDay, 'UTC', 'yyyy-MM-dd');
 }
 
-// 「◯月分のご予約は、◯月15日 0:00から受け付けます」の文面（カレンダーの下に表示する）
+// 「◯月分のご予約は、◯月15日 8:30から受け付けます」の文面（カレンダーの下に表示する）
 function bookingOpenNotice(lastDateStr) {
   const y = Number(lastDateStr.slice(0, 4));
   const m = Number(lastDateStr.slice(5, 7));
   const next = new Date(Date.UTC(y, m, 1));        // 予約できる最後の月の、翌月
   if (REQ_LANG_ === 'en') {
     const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    return 'Reservations for ' + names[next.getUTCMonth()] + ' open on ' + names[m - 1] + ' ' + BOOKING_OPEN_DAY + ' at 0:00 (midnight).';
+    return 'Reservations for ' + names[next.getUTCMonth()] + ' open on ' + names[m - 1] + ' ' + BOOKING_OPEN_DAY + ' at ' + BOOKING_OPEN_TIME + ' AM.';
   }
-  return (next.getUTCMonth() + 1) + '月分のご予約は、' + m + '月' + BOOKING_OPEN_DAY + '日の0:00から受け付けます。';
+  return (next.getUTCMonth() + 1) + '月分のご予約は、' + m + '月' + BOOKING_OPEN_DAY + '日の' + BOOKING_OPEN_TIME + 'から受け付けます。';
 }
 
 // 予約画面が、日本語・英語どちらでも文を組み立てられるように、数字だけも返す
@@ -403,7 +407,7 @@ function bookingOpenParts(lastDateStr) {
   const y = Number(lastDateStr.slice(0, 4));
   const m = Number(lastDateStr.slice(5, 7));
   const next = new Date(Date.UTC(y, m, 1));
-  return { nextMonth: next.getUTCMonth() + 1, openMonth: m, openDay: BOOKING_OPEN_DAY };
+  return { nextMonth: next.getUTCMonth() + 1, openMonth: m, openDay: BOOKING_OPEN_DAY, openTime: BOOKING_OPEN_TIME };
 }
 
 // 予約できる最後の日までの、各日について、予約できるかどうかを返す
@@ -465,7 +469,7 @@ function getCalendar(userId) {
   const todayStr = formatDate(now);
   const todayMs = new Date(todayStr + 'T00:00:00+09:00').getTime();
   const days = [];
-  const lastBookable = getLastBookableDate(todayStr);
+  const lastBookable = getLastBookableDate(todayStr, nowMinutesJst(now));
   let lastDate = todayStr;
   const holCfg = getHolidayConfig();
 
@@ -594,7 +598,7 @@ function createReservation(data) {
 
     const now = new Date();
     const todayStr = formatDate(now);
-    const maxDateStr = getLastBookableDate(todayStr);
+    const maxDateStr = getLastBookableDate(todayStr, nowMinutesJst(now));
     if (date < todayStr) {
       return { success: false, error: 'この日は予約を受け付けていません' };
     }
