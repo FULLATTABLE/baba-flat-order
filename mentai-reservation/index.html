@@ -351,8 +351,8 @@ function renderOpenNotice() {
   const p = openNoticeParts;
   el.textContent = '※' + (I18N.lang === 'en'
     ? 'Reservations for ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][p.nextMonth - 1] +
-      ' open on ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][p.openMonth - 1] + ' ' + p.openDay + ' at 0:00 (midnight).'
-    : p.nextMonth + '月分のご予約は、' + p.openMonth + '月' + p.openDay + '日の0:00から受け付けます。');
+      ' open on ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][p.openMonth - 1] + ' ' + p.openDay + ' at ' + (p.openTime || '8:30') + ' AM.'
+    : p.nextMonth + '月分のご予約は、' + p.openMonth + '月' + p.openDay + '日の' + (p.openTime || '8:30') + 'から受け付けます。');
 }
 
 /* ---------------- カレンダー ---------------- */
