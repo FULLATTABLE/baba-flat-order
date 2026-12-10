@@ -11,7 +11,7 @@ GASエディタで直接書き換えず、下の「リリースの流れ」に�
 | `delivery-slip/` | `delivery-slip/camera.html`（納品書） | 馬場納品書読み取り | `1rLz5_7Xd4iD60sfPIPRU87jMYOJIWJS0rEUpbyEUssfO4eB_2ks750TV` | 矢吹さんのアカウント |
 | `kitchen-layout/` | `flat-kitchen-layout/index.html` | 無題のプロジェクト（厨房レイアウト同期） | `1e4aSJambxzLRHcxzEn5j64JFMA7WxPLMImjxRuuQQ_19AZRJ0YlLdFzY` | isamu.nakajima@gmail.com |
 | `wholesale-order/` | `index.html`（卸発注）、`photo-upload.html`（写真登録） | FLAT発注システム | `1IiGfGppjrIZfB-HjiLStAaLeKBumYXad1lxA1pmB_yJcImrT8nkxKgcz` | isamu.nakajima@gmail.com |
-| `mentai-reservation/` | `mentai-reservation/*.html` | 明太F予約システム | `1FHP8csH7ZNz_XOPnxN3T1PaGssjN9q1xfquKUvtBvA11A3mRWPcb_iSU` | fullattable@gmail.com |
+| `mentai-reservation/`（**移動済み・ここでは編集しない**） | 画面・GASとも新リポジトリ `FULLATTABLE/mentai-reservation`（画面は https://fullattable.com/mentai-reservation/ ）で管理 | 明太F予約システム | `1FHP8csH7ZNz_XOPnxN3T1PaGssjN9q1xfquKUvtBvA11A3mRWPcb_iSU` | fullattable@gmail.com |
 | `staff-skill/` | `shift-app/skill-form/index.html` | 無題のプロジェクト（スタッフ技能登録） | `17IduvvvfgS2wtNBI1IMvntJsVgpApD53HcjK2KUUWx0vPUB8KwOsCkLZ` | isamu.nakajima@gmail.com |
 
 ## リリースの流れ
@@ -108,5 +108,5 @@ clasp push
 | `delivery-slip/` | Gemini APIキー | スクリプトプロパティ `GEMINI_API_KEY` |
 | `kitchen-layout/` | 同期用の合言葉 | スクリプトプロパティ `ACCESS_TOKEN`（今回コードから移した） |
 | `wholesale-order/` | LINEのチャネルアクセストークン | スプレッドシートの設定シート（`LINE_TOKEN`） |
-| `mentai-reservation/` | LINEのチャネルアクセストークン・チャネルシークレット・スタッフPIN | スクリプトプロパティ `CHANNEL_ACCESS_TOKEN` / `CHANNEL_SECRET` / `STAFF_PIN` |
+| `mentai-reservation/`（新リポジトリで管理） | LINEのチャネルアクセストークン・チャネルシークレット・スタッフPIN | スクリプトプロパティ `CHANNEL_ACCESS_TOKEN` / `CHANNEL_SECRET` / `STAFF_PIN` |
 | `staff-skill/` | （今は秘密情報を使っていない。LINE通知を足すときは設定シートの `LINE_CHANNEL_ACCESS_TOKEN` を使う予定） | — |

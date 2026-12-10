@@ -4,6 +4,12 @@ FLAT（株式会社FULL AT TABLE）の業務システムのリポジトリです
 画面は GitHub Pages（https://fullattable.github.io/baba-flat-order/ ）、裏側は Google Apps Script（GAS）で動いています。
 詳しい手順は `gas/README.md` と、会社の手順書「GitHubにコミットしてからリリースする手順」にあります。食い違ったら手順書が優先です。
 
+## 明太フランス予約は別のリポジトリに移動しました（2026-12-08）
+
+- 画面もGASも **`FULLATTABLE/mentai-reservation`**（非公開）で管理します。このリポジトリの `mentai-reservation/` と `gas/mentai-reservation/` は旧版なので、**編集しません**（あとで削除予定）
+- 画面の本番は、さくらの `https://fullattable.com/mentai-reservation/`。LIFFのエンドポイントもここです。新リポジトリの `main` にマージすると、GitHub Actions が自動でさくらへ配信します（GitHub Pages ではありません）
+- 明太フランス予約の変更は、新リポジトリで、ブランチ→PR→中島さんがマージの流れで行います
+
 ## 一番大切なルール
 
 - 本番に出すのは、GitHub の `main` に入ったコードだけ
