@@ -25,8 +25,9 @@ FLAT（株式会社FULL AT TABLE）の業務システムのリポジトリです
 
 ## 画面（HTML）
 
-- ブランチで直して PR → マージされると GitHub Pages が自動で更新される
+- このリポジトリの画面（卸発注など）は、ブランチで直して PR → マージされると GitHub Pages が自動で更新される
 - LIFF のエンドポイントURLは `fullattable.github.io/baba-flat-order/...`。ファイルの場所やファイル名を変えるときは、LIFF の設定も変える必要があるので先に伝える
+- **明太フランス予約の画面は、ここではありません**。`FULLATTABLE/mentai-reservation` で管理し、さくら（https://fullattable.com/mentai-reservation/ ）へ自動配信されます（GitHub Pages ではありません）。このリポジトリの `mentai-reservation/` は旧版なので、編集しません
 
 ## GAS（`gas/` 以下）
 
