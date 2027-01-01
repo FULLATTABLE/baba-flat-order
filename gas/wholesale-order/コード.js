@@ -2539,12 +2539,17 @@ function setupInvoiceDropdownsForceAll() {
 
 function _setupInvoiceDropdownsCore(options) {
   const skipUnchanged = !!(options && options.skipUnchanged);
+  // ★2027/01/01追加: 月次リセットの後半（continueMonthlyInvoiceReset）が、店舗の途中で区切って
+  //   続きから再開するための指定。指定しなければ、これまで通り全店舗を1回で処理する。
+  const startIndex  = (options && options.startIndex) || 1;
+  const shouldStop  = (options && options.shouldStop) || null;
+  const onShopStart = (options && options.onShopStart) || null;
 
   const ss          = SpreadsheetApp.getActiveSpreadsheet();
   const masterSheet = ss.getSheetByName("店舗マスタ");
   const priceSheet  = _getSheet(ss, "個別単価マスタ", "個別単価");
 
-  if (!masterSheet || !priceSheet) { console.error("店舗マスタまたは個別単価マスタが見つかりません"); return { successCount: 0, skipCount: 0, unchangedSkipCount: 0 }; }
+  if (!masterSheet || !priceSheet) { console.error("店舗マスタまたは個別単価マスタが見つかりません"); return { successCount: 0, skipCount: 0, unchangedSkipCount: 0, nextIndex: null }; }
 
   const priceData   = priceSheet.getDataRange().getValues();
   const masterData  = masterSheet.getDataRange().getValues();
@@ -2570,9 +2575,15 @@ function _setupInvoiceDropdownsCore(options) {
   let skipCount          = 0;
   let unchangedSkipCount = 0;
 
-  for (let i = 1; i < masterData.length; i++) {
+  for (let i = startIndex; i < masterData.length; i++) {
     const shopName = String(masterData[i][2] || "").trim();
     if (!shopName) continue;
+
+    if (shouldStop && shouldStop()) {
+      console.log(`時間で区切りました: 次は ${shopName} から（${successCount}店舗設定済み）`);
+      return { successCount, skipCount, unchangedSkipCount, nextIndex: i };
+    }
+    if (onShopStart) onShopStart(i);
 
     const sheet = invoiceSs.getSheetByName(shopName);
     if (!sheet) { console.log(`タブが見つかりません: ${shopName}`); skipCount++; continue; }
@@ -2634,7 +2645,7 @@ function _setupInvoiceDropdownsCore(options) {
 
   console.log(`完了: ${successCount}店舗設定 / ${skipCount}店舗スキップ（タブなし・商品なし等）` +
     (skipUnchanged ? ` / ${unchangedSkipCount}店舗スキップ（前回から変更なし）` : ""));
-  return { successCount, skipCount, unchangedSkipCount };
+  return { successCount, skipCount, unchangedSkipCount, nextIndex: null };
 }
 
 function _copySharing(sourceFile, destFile) {
@@ -2744,6 +2755,16 @@ function monthlyInvoiceReset() {
     const invoiceSs   = SpreadsheetApp.openById(INVOICE_SS_ID);
 
     const archiveName = `納品書${String(year).slice(2)}${monthStr}`;
+
+    // ★2027/01/01追加: 切り替えが済んだ後にもう一度実行してしまうと、来月分の中身が
+    //   「今月のアーカイブ」として複製され、来月の先行注文まで動いてしまう。ファイル名が
+    //   すでに来月分になっていたら、何もせずに終わる（後半だけ再開したいときは
+    //   continueMonthlyInvoiceReset を実行する）。
+    if (invoiceFile.getName() === `納品書${String(nextYear).slice(2)}${nextMonthStr}`) {
+      console.log("すでに来月分へ切り替え済みのため、月次リセットを中止しました: " + invoiceFile.getName());
+      return;
+    }
+
     const archiveFile = invoiceFile.makeCopy(archiveName);
     console.log(`アーカイブ作成: ${archiveName}`);
 
@@ -2923,12 +2944,7 @@ function monthlyInvoiceReset() {
       console.log(`一覧B1更新: ${nextYear}/${nextMonth}`);
       try { _adjustSummarySheetRowCount(listSheet, nextYear, nextMonth); }
       catch(err) { console.error("一覧シート行数調整エラー: " + err.toString()); }
-
-      // ★2026/09/27追加: 月が切り替わったので、これまで「来月分」として
-      //   非表示だった行を「今月分」として表示に戻し、さらにその先（新しく
-      //   確保された再来月分のバッファ）を非表示にする。
-      try { _syncInvoiceRowVisibility(invoiceSs, nextYear, nextMonth); }
-      catch(err) { console.error("行の表示切替エラー（月次リセット）: " + err.toString()); }
+      // 行の表示切替（_syncInvoiceRowVisibility）は、後半の処理（_runMonthlyResetStep）で行う。
     }
 
     // ★2026/09/27追加（第2の不具合対応）: B1シフト後、退避しておいた「来月分」の
@@ -2985,96 +3001,211 @@ function monthlyInvoiceReset() {
     //   （ユーザーからの明示的な要望により、値の固定化方式から変更）。
     // _updateImportRange(archiveId, year, month); // ← 2026/11/30廃止（上記参照）
 
-    // ★2026/10/31新規追加（項目51）: 日別売上集計ファイル（固定ID）への自動反映。
-    //   SALES_SUMMARY_FILE_IDが未設定（初期セットアップ未実施）の間は何もしない
-    //   安全なno-opとする。setupSalesSummaryFile()実行＆定数設定後、翌月以降の
-    //   月次リセットから自動的に有効になる。
-    if (SALES_SUMMARY_FILE_ID) {
-      // ★この関数（monthlyInvoiceReset）は既にLockServiceのロックを取得済みのため、
-      //   ここでは自前でロックを取り直す_pushSalesSummaryForArchiveではなく、
-      //   ロック取得なしの中身だけ（_pushSalesSummaryForArchiveCore）を呼ぶ。
-      //   （fork検証で発見: 二重にロックを取ると、内側のreleaseLock()で外側の
-      //   ロックまで解放されてしまい、月次リセットの残り処理が無防備になる）
-      try { _pushSalesSummaryForArchiveCore(archiveId, year, month); }
-      catch(err) { console.error("日別売上集計ファイルへの反映エラー（月次リセット）: " + err.toString()); }
-
-      try { _installSalesArchiveTrigger(archiveId); }
-      catch(err) { console.error("アーカイブ用onEditトリガー設置エラー: " + err.toString()); }
-
-      try { _pruneOldSalesArchiveTriggers(nextYear, nextMonth); }
-      catch(err) { console.error("古いアーカイブ用トリガーの削除エラー: " + err.toString()); }
-    } else {
-      console.log("SALES_SUMMARY_FILE_ID未設定のため、日別売上集計ファイルへの反映をスキップしました。");
-    }
-
-    // ★2026/11/01新規追加（項目56）: 「目黒_原価」ファイルのL・M列（自社卸コスト）の
-    //   月末固定化。SALES_SUMMARY_FILE_IDの仕組みとは無関係の別パイプラインのため、
-    //   独立したtry/catchで実行し、失敗しても月次リセットの残り処理には影響させない。
-    try { _freezeMeguroGenkaWholesaleColumns(archiveId, year, month); }
-    catch(err) { console.error("目黒_原価L・M列固定化エラー（月次リセット）: " + err.toString()); }
-
     resetMonthlyLineCount();
 
-    console.log("商品名・単価の自動更新を開始します...");
-    // ★2026/10/14修正: ここでは公開関数setupInvoiceDropdowns()ではなく、ロックを
-    //   取得しない内部コア関数_setupInvoiceDropdownsCore()を直接呼び出す
-    //   （monthlyInvoiceReset自身がこの関数の冒頭で既に同じスクリプトロックを
-    //   保持しているため、二重にロック取得を試みることを避けるため）。
-    const result = _setupInvoiceDropdownsCore();
-    console.log(`商品名・単価の更新完了: ${result.successCount}店舗設定 / ${result.skipCount}店舗スキップ`);
+    // ★2027/01/01変更: ここから先（売上集計への反映・商品と単価と「今月合計」の更新・
+    //   行の表示切替・発注履歴の仕分け）は、1回の実行では6分の上限に収まらず、2026/12/31は
+    //   360.9秒で打ち切られていた（店舗マスタの後ろのほうの店舗で「今月合計」の範囲が前の月の
+    //   日数のまま残り、発注履歴の仕分けにも届いていなかった）。残りは進み具合を記録しながら、
+    //   数分ずつに分けて continueMonthlyInvoiceReset が続きから実行する。
+    _startMonthlyResetContinuation(archiveId, year, month, nextYear, nextMonth);
 
-    // ★2026/10/30追加（項目50・重大）: 月次リセットの直後、納品書の各店舗タブで
-    //   「今月の末日（31日など）の行が非表示のまま」になってしまう不具合が発覚した
-    //   （ユーザー報告：「10月がなぜか30日までになってしまっています」。実際に確認すると、
-    //   日付・合計・税込みの数式自体は正しく月末日まで含んでおり、データが消えたわけではなく、
-    //   行の表示・非表示の状態だけが正しく更新されていなかった。ほぼ全店舗で、月末日の
-    //   1行前〜来月分バッファの手前までが非表示になっていた＝表示切替の基準行が1行ズレていた
-    //   ような症状で、特定の店舗固有の問題ではなく月次リセットの処理全体に起因すると判断）。
-    //   このファイル冒頭（関数の少し上）で既に一度_syncInvoiceRowVisibility(nextYear, nextMonth)を
-    //   呼んでいるが、実行ログが保存されておらず、呼び出し時点で各店舗タブ側の状態
-    //   （_analyzeInvoiceSheetが検出する基準行など）が実際どうなっていたかを事後に再現・
-    //   特定することができなかった。根本原因を完全には特定できていないため、ここでは
-    //   「他の処理がすべて終わった後、最後にもう一度表示状態を正しく合わせ直す」という
-    //   二重の安全策（_printInvoicesForBase等、他の箇所でも採用している「二重の対策」と
-    //   同じ考え方）で対応する。_syncInvoiceRowVisibility自体は何度呼んでも安全（すでに
-    //   正しい状態の行には実質何もしない）ため、ここでもう一度呼び直すことに副作用はない。
-    //   ★なお、根本原因が完全には特定できていないため、これを入れても同種の不具合が
-    //   将来再発しないとは言い切れない。再発した場合は、既存のrepairCrossMonthInvoiceReferences()
-    //   をいつでも安全に再実行することで同じように直せる（月をまたぐ関連の不具合全般に対する
-    //   標準の復旧手段として、本関数のコメントで元々案内されている）。
-    try {
-      _syncInvoiceRowVisibility(invoiceSs, nextYear, nextMonth);
-      console.log("月次リセット完了後の最終確認として、行の表示切替を再実行しました。");
-    } catch(err) {
-      console.error("月次リセット完了後の行表示切替（再実行）エラー: " + err.toString());
-    }
-
-    try {
-      const archivedMonthStr = `${year}-${monthStr}`;
-      // ★2026/09/18修正: 以前はライブ側（＝ずっと使い回されるINVOICE_SS_ID自体のファイル）の
-      //   「発注履歴」タブから「今終わる月（archivedMonthStr）」に一致する行だけを取り除き、
-      //   それ以外（＝それより前の月のデータが万一残っていた場合も含めて）は全部残す作りだった。
-      //   これだと、過去に一度でもこの月次仕分けが失敗・スキップされた月があると、その月のデータが
-      //   ライブ側にずっと居座り続けて肥大化していく（「注文履歴」で起きていたのと同じ種類の問題）。
-      //   来月分（nextMonthFullStr）に一致する行だけを残す形に変更することで、来月分の
-      //   先行注文（最大7日先まで受付のため月末時点で存在しうる）は従来通り正しく残しつつ、
-      //   それ以外は今月分・過去の残骸を問わず毎回まとめて一掃される、自己修復的な仕組みにした。
-      const nextMonthFullStr = `${nextYear}-${nextMonthStr}`;
-
-      const archiveSs2 = SpreadsheetApp.openById(archiveFile.getId());
-      const archiveLogSheet = archiveSs2.getSheetByName(INVOICE_HISTORY_SHEET_NAME);
-      if (archiveLogSheet) _filterInvoiceHistorySheetByMonth(archiveLogSheet, archivedMonthStr, true);
-
-      const liveLogSheet = invoiceSs.getSheetByName(INVOICE_HISTORY_SHEET_NAME);
-      if (liveLogSheet) _filterInvoiceHistorySheetByMonth(liveLogSheet, nextMonthFullStr, true);
-
-      console.log(`発注履歴タブを月次仕分けしました（アーカイブ: ${archivedMonthStr}分のみ保持 / ライブ: ${nextMonthFullStr}分のみ保持）`);
-    } catch(err) { console.error("発注履歴タブ月次仕分けエラー: " + err.toString()); }
-
-  } catch(err) { console.error("月次リセットエラー: " + err.toString()); }
+  } catch(err) {
+    console.error("月次リセットエラー: " + err.toString());
+    _notifyMonthlyReset("月次リセット（前半）", err.toString());
+  }
   finally {
     lock.releaseLock();
   }
+}
+
+// ============================================================
+// ★2027/01/01新規追加: 月次リセットの後半を、数分ずつに分けて実行する仕組み
+//
+//   前半（monthlyInvoiceReset）: アーカイブ作成・数量のクリア・来月の先行注文の移動まで。
+//     途中で止めると注文が失われかねない部分なので、必ず1回の実行で終わらせる（実測 約2分半）。
+//   後半（continueMonthlyInvoiceReset）: 下の MONTHLY_RESET_STEPS を上から順に実行する。
+//     進み具合をスクリプトプロパティに記録し、1回の実行が MONTHLY_RESET_SLICE_MS を超えたら
+//     区切って、1分後に続きから再開する。すべて終わると記録とトリガーは自動で消える。
+//
+//   ・実行の最初に「見張り」のトリガーを先に予約しておくため、途中で強制終了されても
+//     数分後に自動で再開する。
+//   ・同じ場所で MONTHLY_RESET_MAX_ATTEMPTS 回続けて止まったときは、そこを飛ばして先へ進み、
+//     最後に管理者へLINEで知らせる。
+//   ・手動で再開したいときは、GASエディタで continueMonthlyInvoiceReset を実行する
+//     （未完了の記録がなければ何もしない）。
+// ============================================================
+const MONTHLY_RESET_STATE_KEY    = "MONTHLY_RESET_STATE";
+const MONTHLY_RESET_HANDLER      = "continueMonthlyInvoiceReset";
+const MONTHLY_RESET_SLICE_MS     = 3.5 * 60 * 1000; // これを超えたら、次の店舗・次の処理へ進まずに区切る
+const MONTHLY_RESET_NEXT_MS      = 60 * 1000;       // 区切ったあと、次に再開するまでの時間
+const MONTHLY_RESET_WATCHDOG_MS  = 8 * 60 * 1000;   // 途中で強制終了されたときに再開するまでの時間（6分より長くする）
+const MONTHLY_RESET_MAX_ATTEMPTS = 3;
+const MONTHLY_RESET_STEPS = ["visibility", "sales", "meguro", "layout", "visibilityFinal", "history"];
+
+function _startMonthlyResetContinuation(archiveId, year, month, nextYear, nextMonth) {
+  const state = { archiveId, year, month, nextYear, nextMonth, step: 0, shopIndex: 1, attempts: 0, problems: [] };
+  _saveMonthlyResetState(state);
+  _scheduleMonthlyResetContinuation(MONTHLY_RESET_NEXT_MS);
+  console.log("月次リセットの前半が完了しました。残りの処理は約1分後から、数回に分けて自動で実行します。");
+}
+
+function _saveMonthlyResetState(state) {
+  PropertiesService.getScriptProperties().setProperty(MONTHLY_RESET_STATE_KEY, JSON.stringify(state));
+}
+
+function _clearMonthlyResetTriggers() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === MONTHLY_RESET_HANDLER)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+}
+
+function _scheduleMonthlyResetContinuation(delayMs) {
+  _clearMonthlyResetTriggers();
+  ScriptApp.newTrigger(MONTHLY_RESET_HANDLER).timeBased().after(delayMs).create();
+}
+
+function _notifyMonthlyReset(location, message) {
+  try { _notifyError(_getConfig(SpreadsheetApp.openById(MAIN_SS_ID)), location, message); }
+  catch(e) { console.error("月次リセットの通知エラー: " + e.toString()); }
+}
+
+// 月次リセットの後半を、続きから実行する（トリガーから自動実行。手動で実行してもよい）。
+function continueMonthlyInvoiceReset() {
+  const startedAt = Date.now();
+  const props     = PropertiesService.getScriptProperties();
+
+  if (!props.getProperty(MONTHLY_RESET_STATE_KEY)) {
+    console.log("月次リセットの未完了の処理はありません。");
+    _clearMonthlyResetTriggers();
+    return;
+  }
+
+  // この実行が途中で強制終了されても再開できるよう、先に見張りのトリガーを予約しておく。
+  _scheduleMonthlyResetContinuation(MONTHLY_RESET_WATCHDOG_MS);
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) {
+    console.log("ほかの処理が実行中のため、少し待ってから再開します。");
+    _scheduleMonthlyResetContinuation(MONTHLY_RESET_NEXT_MS);
+    return;
+  }
+
+  try {
+    // 記録は、ロックを取ってから読む（ほかの実行が進めた分を、二重に処理しないため）。
+    const raw = props.getProperty(MONTHLY_RESET_STATE_KEY);
+    if (!raw) { _clearMonthlyResetTriggers(); return; }
+    const state = JSON.parse(raw);
+
+    while (state.step < MONTHLY_RESET_STEPS.length) {
+      if (Date.now() - startedAt > MONTHLY_RESET_SLICE_MS) break;
+
+      const stepName = MONTHLY_RESET_STEPS[state.step];
+
+      if (state.attempts >= MONTHLY_RESET_MAX_ATTEMPTS) {
+        if (stepName === "layout") {
+          state.problems.push(`商品・単価の更新: 店舗マスタ${state.shopIndex + 1}行目の店舗で${state.attempts}回止まったため飛ばしました`);
+          state.shopIndex++;
+        } else {
+          state.problems.push(`${stepName}: ${state.attempts}回止まったため飛ばしました`);
+          state.step++;
+        }
+        state.attempts = 0;
+        _saveMonthlyResetState(state);
+        continue;
+      }
+
+      // 始める前に回数を記録する（強制終了されると、回数だけが残る）。
+      state.attempts++;
+      _saveMonthlyResetState(state);
+
+      let finished = true;
+      try {
+        finished = _runMonthlyResetStep(stepName, state, startedAt);
+        // シートへの書き込みエラーは遅れて出ることがあるため、ここで確定させる。
+        SpreadsheetApp.flush();
+      } catch(err) {
+        console.error(`月次リセット後半エラー: ${stepName} / ${err.toString()}`);
+        state.problems.push(`${stepName}: ${err.toString()}`);
+        if (stepName === "layout") { state.shopIndex++; finished = false; } // 問題の店舗だけ飛ばして続ける
+      }
+
+      state.attempts = 0;
+      if (finished) { state.step++; console.log(`月次リセット後半: ${stepName} 完了`); }
+      _saveMonthlyResetState(state);
+    }
+
+    if (state.step < MONTHLY_RESET_STEPS.length) {
+      _scheduleMonthlyResetContinuation(MONTHLY_RESET_NEXT_MS);
+      console.log(`いったん区切りました。次は ${MONTHLY_RESET_STEPS[state.step]} から再開します。`);
+      return;
+    }
+
+    props.deleteProperty(MONTHLY_RESET_STATE_KEY);
+    _clearMonthlyResetTriggers();
+    console.log(`月次リセットがすべて完了しました（${state.nextYear}年${state.nextMonth}月分へ切り替え済み）。`);
+    if (state.problems.length > 0) _notifyMonthlyReset("月次リセット（後半）", state.problems.join("\n"));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 後半の処理を1つ実行する。最後まで終わったらtrue、時間で区切ったらfalseを返す。
+// どれも、途中から・もう一度実行しても結果が変わらない処理だけを置くこと。
+function _runMonthlyResetStep(stepName, state, startedAt) {
+  const { archiveId, year, month, nextYear, nextMonth } = state;
+
+  switch (stepName) {
+    // 来月分の行を表示し、その先の先行受付の行を隠す。商品・単価の更新のあとにもう一度行うのは、
+    // 月末日の行が隠れたままになった不具合（2026/10/30、項目50）への二重の対策。
+    case "visibility":
+    case "visibilityFinal":
+      _syncInvoiceRowVisibility(SpreadsheetApp.openById(INVOICE_SS_ID), nextYear, nextMonth);
+      return true;
+
+    // 日別売上集計ファイル（固定ID）への反映と、アーカイブを手修正したときの自動反映トリガー。
+    case "sales":
+      if (!SALES_SUMMARY_FILE_ID) { console.log("SALES_SUMMARY_FILE_ID未設定のため、日別売上集計ファイルへの反映をスキップしました。"); return true; }
+      _pushSalesSummaryForArchiveCore(archiveId, year, month);
+      _installSalesArchiveTrigger(archiveId);
+      _pruneOldSalesArchiveTriggers(nextYear, nextMonth);
+      return true;
+
+    // 「目黒_原価」ファイルのL・M列の固定化。
+    case "meguro":
+      _freezeMeguroGenkaWholesaleColumns(archiveId, year, month);
+      return true;
+
+    // 全店舗の商品名・単価・「今月合計」を来月用に更新する。店舗ごとに区切れる。
+    case "layout": {
+      const result = _setupInvoiceDropdownsCore({
+        startIndex:     state.shopIndex,
+        shouldStop:     () => Date.now() - startedAt > MONTHLY_RESET_SLICE_MS,
+        onShopStart:    index => {
+          if (index !== state.shopIndex) { state.shopIndex = index; state.attempts = 1; _saveMonthlyResetState(state); }
+        }
+      });
+      console.log(`商品名・単価の更新: ${result.successCount}店舗設定 / ${result.skipCount}店舗スキップ`);
+      if (result.nextIndex !== null) { state.shopIndex = result.nextIndex; return false; }
+      return true;
+    }
+
+    // 「発注履歴」タブの仕分け（アーカイブには終わった月だけ、ライブには来月分だけを残す）。
+    case "history": {
+      const archivedMonthStr  = `${year}-${String(month).padStart(2, "0")}`;
+      const nextMonthFullStr  = `${nextYear}-${String(nextMonth).padStart(2, "0")}`;
+
+      const archiveLogSheet = SpreadsheetApp.openById(archiveId).getSheetByName(INVOICE_HISTORY_SHEET_NAME);
+      if (archiveLogSheet) _filterInvoiceHistorySheetByMonth(archiveLogSheet, archivedMonthStr, true);
+
+      const liveLogSheet = SpreadsheetApp.openById(INVOICE_SS_ID).getSheetByName(INVOICE_HISTORY_SHEET_NAME);
+      if (liveLogSheet) _filterInvoiceHistorySheetByMonth(liveLogSheet, nextMonthFullStr, true);
+
+      console.log(`発注履歴タブを月次仕分けしました（アーカイブ: ${archivedMonthStr}分のみ保持 / ライブ: ${nextMonthFullStr}分のみ保持）`);
+      return true;
+    }
+  }
+  throw new Error("不明な処理です: " + stepName);
 }
 
 // ★2026/09/24新規追加: 発注アプリ（index.html.txt）側で「今日から何日先まで
@@ -3795,8 +3926,8 @@ function _updateImportRange(newId, year, month) {
 //   summaryColLetterは、SALES_SUMMARY_FILE_ID側の対応列（A＝馬場合計／B＝高円寺合計。
 //   _pushSalesSummaryForArchiveCoreの書き込み先と対応）。
 const SALES_TRACKING_PIN_CONFIG = [
-  { fileId: SALES_FILE_IDS[0], label: "馬場",   targetCol: 22, summaryColLetter: "A" }, // V列「納品書\n合計」
-  { fileId: SALES_FILE_IDS[1], label: "高円寺", targetCol: 23, summaryColLetter: "B" }  // W列「パン卸」
+  { fileId: SALES_FILE_IDS[0], label: "馬場",   targetCol: 22, summaryColLetter: "A", expectHeader: "納品書" }, // V列「納品書\n合計」
+  { fileId: SALES_FILE_IDS[1], label: "高円寺", targetCol: 23, summaryColLetter: "B", expectHeader: "パン卸" }  // W列「パン卸」
 ];
 
 // ★2026/11/30変更（項目68・ユーザーからの追加要望を受けて再設計）: 当初は確定済みの
@@ -3829,6 +3960,17 @@ function _pinSalesTrackingToSummaryFile(archiveId, year, month, babaValues, koue
       const ss    = SpreadsheetApp.openById(cfg.fileId);
       const sheet = ss.getSheetByName(tabName);
       if (!sheet) { console.log(`[${cfg.label}] 「${tabName}」タブが見つからないため、数式の切り替えをスキップしました。`); return; }
+
+      // ★2027/01/01追加: 2612タブから売上推移ファイルの列の並びが変わり、以前「納品書合計」だった
+      //   列が「入金者」「入金日」になっていた。そのまま書くと見出しを壊す（実際には保護で
+      //   エラーになり、_onSalesArchiveEditedが「失敗」になっていた）ため、1行目の見出しが
+      //   想定と違うタブには書き込まない。新しい並びのタブは、卸の列がアーカイブの「一覧」を
+      //   直接参照しているので、ここで数式を切り替えなくても正しく表示される。
+      const header = String(sheet.getRange(1, cfg.targetCol).getDisplayValue() || "").replace(/\s/g, "");
+      if (header.indexOf(cfg.expectHeader) === -1) {
+        console.log(`[${cfg.label}] 「${tabName}」タブは列の並びが違うため、数式の切り替えをスキップしました（見出し: 「${header}」）。`);
+        return;
+      }
 
       const lastRow  = anchorRow + values.length - 1; // 例: 2行目開始・30日分なら31行目まで
       const formula  = `=IFERROR(IMPORTRANGE("${SALES_SUMMARY_FILE_ID}", "${tabName}!${cfg.summaryColLetter}3:${cfg.summaryColLetter}${2 + values.length}"), "#REF!")`;
@@ -3863,7 +4005,7 @@ function _pinSalesTrackingToSummaryFile(archiveId, year, month, babaValues, koue
 //   追加されます。各タブのA列=馬場合計、B列=高円寺合計（3行目が1日、以降1日ずつ）。」と入力→
 //   納品書ファイル（INVOICE_SS_ID）と同じ共有設定を手動で設定。
 
-// 指定した日付（YYYY-MM-DD）について、全店舗タブの「合計」列の値を、店舗マスタの
+// 指定した日付（YYYY-MM-DD）について、全店舗タブの「税込み」列の値を、店舗マスタの
 // 配送店舗（deliveryBase）ごとに合算する。アーカイブ側の「一覧」タブには、31日ある月の
 // 31日目の数式がそもそも用意されていない（項目51の調査で判明した、以前からのテンプレートの
 // 作り込み漏れ。GAS側の管理外の手作業エリアのため、既存の「一覧」テンプレート自体には
@@ -3887,10 +4029,14 @@ function _computeDayTotalsByBase(archiveSs, masterData, dateStr) {
       const sheet = archiveSs.getSheetByName(shopName);
       if (!sheet) continue;
       const layout = _analyzeInvoiceSheet(sheet);
-      if (!layout || layout.totalCol === -1) continue;
+      if (!layout) continue;
+      // ★2027/01/01修正: 1〜30日目は「一覧」タブの税込みの金額なのに、31日目だけ税抜の「合計」列を
+      //   足していた（2026/12/31の高円寺: 18,565円のところ17,190円）。税込みの列にそろえる。
+      const amountCol = layout.taxCol !== -1 ? layout.taxCol : layout.totalCol;
+      if (amountCol === -1) continue;
       const row = _findInvoiceDateRow(sheet, layout, dateStr);
       if (row === -1) continue;
-      const val = Number(sheet.getRange(row, layout.totalCol + 1).getValue()) || 0;
+      const val = Number(sheet.getRange(row, amountCol + 1).getValue()) || 0;
       const base = baseMap[shopCode] || "baba";
       if (base === "kouenji") kouenjiTotal += val; else babaTotal += val;
     } catch(err) {
@@ -4556,6 +4702,97 @@ function addShopToIchiranKouenjiBlock(shopTabName) {
 //   GASエディタの関数一覧からはこちらを選んで実行する。
 function addShopSToIchiran_20261204() {
   addShopToIchiranKouenjiBlock("s");
+}
+
+// ★2026/12/17追加（1回限りの手動実行専用）: MASIA様の発注画面に商品が1つも表示されない
+//   不具合の修正。
+//
+//   調査（実データの直接確認）: 「個別単価マスタ」シートのF列（卸価格）は、本来
+//   =IF(D列="","",IF(G列<>"",G列,XLOOKUP(D列,通常商品マスタ!B:B,通常商品マスタ!C:C,"")))
+//   という内容の配列数式（ARRAYFORMULA、F2セルを起点に下へ自動展開）で、G列（個別価格設定）に
+//   値があればそれを、無ければ通常商品マスタの価格を自動的に反映する仕組みになっている。
+//   ところが実際にシートをダウンロードして確認したところ、この配列数式は79行目までしか
+//   展開されておらず、80行目以降（MASIAの3商品を含む）には数式自体が存在しない空欄に
+//   なっていた。原因は、80行目（店舗「s」のクロワッサン）のF列に、以前どなたかが数式ではなく
+//   直接「231」という数値を手入力してしまったこと（G列にも本来の用途〈個別価格の数値〉
+//   ではなく、税込み表示用の数式`=231*1.08`が入ってしまっていた）。これにより配列数式の
+//   自動展開がそこでせき止められ、81行目以降がまるごと巻き添えで空欄になっていた。
+//   MASIAは3商品すべてがこの空欄範囲（83・84・87行目）に入っていたため商品が1つも
+//   表示されず、OVERWHELM学大前店・ヒュバマトカ・THE TUCK INN・SUNNY HOPも同様に
+//   新しめの商品が1品ずつ巻き添えで表示されなくなっていた（これらの店舗は他の商品が
+//   表示されているため気づきにくかっただけ）。
+//   ユーザーに確認したところ、「s」のクロワッサンの231円は意図的な特別価格とのことだった
+//   （通常価格の343円ではない）ため、この231円は維持しつつ、個別単価マスタの設計通り
+//   G列（個別価格設定）に数値として入れ直し、F列は数式側に任せる形に揃える。
+//
+//   実装内容:
+//   1. 80行目が想定通りの状態（B列="s"、D列="クロワッサン"、F列=231、G列に"231*1.08"を
+//      含む数式）であることを確認した上で、G80を数値231（個別価格設定・税抜）に直す。
+//   2. F列を、今後の行追加でも同じ問題が起きないよう、1つの配列数式（ARRAYFORMULA）に
+//      頼る方式から、行ごとに独立した数式をコピーする方式に変更。これにより、将来誰かが
+//      ある行のF列を誤って直接編集してしまっても、影響がその行だけにとどまり、他の行
+//      （特にその後ろに追加される新しい行）が巻き添えで壊れることがなくなる。
+//      対象は「店舗名」（B列）が入っている実データ行すべて（2行目から最終行まで）。
+//   3. A・C・E列の配列数式（配送店舗・商品ID・備考の自動反映）は今回と無関係で正常に
+//      動作しているため変更しない。
+function fixWholesalePriceColumnCoverage_20261217() {
+  const SHEET_NAME       = "個別単価マスタ";
+  const NORMAL_SHEET_NAME = "通常商品マスタ";
+  const TARGET_ROW       = 80;           // 店舗「s」・クロワッサンの行（せき止めの原因だった行）
+  const TARGET_SPECIAL_PRICE = 231;      // ユーザー確認済み: 意図的な特別価格
+
+  try {
+    const ss    = SpreadsheetApp.openById(MAIN_SS_ID);
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) { console.error(`「${SHEET_NAME}」シートが見つかりません。`); return; }
+
+    // ★安全策: 80行目が想定通りの状態かを確認してから書き込む
+    const b80 = sheet.getRange(TARGET_ROW, 2).getValue();
+    const d80 = sheet.getRange(TARGET_ROW, 4).getValue();
+    const f80 = sheet.getRange(TARGET_ROW, 6).getValue();
+    const g80Formula = sheet.getRange(TARGET_ROW, 7).getFormula();
+    if (String(b80).trim() !== "s" || String(d80).trim() !== "クロワッサン" || Number(f80) !== TARGET_SPECIAL_PRICE || g80Formula.indexOf("231") === -1) {
+      console.error(`${TARGET_ROW}行目が想定と異なる状態のため中断しました。B=[${b80}] D=[${d80}] F=[${f80}] Gの数式=[${g80Formula}]`);
+      _safeAlert(`${TARGET_ROW}行目が想定と異なる状態だったため、安全のため何もせず中断しました。既に誰かが対応済みの可能性があります。実行ログを確認してください。`);
+      return;
+    }
+
+    // 1. 80行目を正しい形に戻す（G列に個別価格を数値で設定。F列は下記2.で数式に置き換える）
+    sheet.getRange(TARGET_ROW, 7).setValue(TARGET_SPECIAL_PRICE);
+
+    // 2. 実データ行（B列に店舗名がある行）すべてのF列を、行ごとに独立した数式へ揃える
+    const lastScanRow = 1000; // 現在の実データ（90行程度）に対して十分に余裕を持たせた上限
+    const bValues = sheet.getRange(2, 2, lastScanRow - 1, 1).getValues(); // B2:B1000
+    let lastDataRow = 1;
+    for (let i = 0; i < bValues.length; i++) {
+      if (String(bValues[i][0] || "").trim() !== "") lastDataRow = i + 2; // 実データ行を見つけるたびに更新（間に空白行があっても対応）
+    }
+    if (lastDataRow < 2) {
+      console.error("実データ行が1件も見つからなかったため中断しました。");
+      _safeAlert("「個別単価マスタ」に実データ行が見つからなかったため、何もせず中断しました。");
+      return;
+    }
+
+    let updatedCount = 0;
+    for (let r = 2; r <= lastDataRow; r++) {
+      const shopName = String(sheet.getRange(r, 2).getValue() || "").trim();
+      if (!shopName) continue; // 店舗名が無い空白行はスキップ
+      const formula = `=IF(D${r}="", "", IF(G${r}<>"", G${r}, XLOOKUP(D${r}, '${NORMAL_SHEET_NAME}'!B:B, '${NORMAL_SHEET_NAME}'!C:C, "")))`;
+      sheet.getRange(r, 6).setFormula(formula);
+      updatedCount++;
+    }
+
+    // ★発注画面側のgetProductsは最大5分間キャッシュされるため、このままだと修正直後でも
+    //   古い「商品0件」のキャッシュが残っていて反映が遅れる場合がある。キャッシュバージョンを
+    //   更新し、即座に新しい内容を取得させる（他の既存の反映箇所と同じ既存の仕組みを利用）。
+    _bumpCacheVersion("PRODUCTS_CACHE_VERSION");
+
+    console.log(`「個別単価マスタ」のF列を${updatedCount}行分、行ごとの独立した数式に置き換えました（最終データ行: ${lastDataRow}）。80行目のG列は${TARGET_SPECIAL_PRICE}（数値）に設定しました。商品キャッシュも更新済みです。`);
+    _safeAlert(`「個別単価マスタ」のF列（卸価格）を修正しました（${updatedCount}行分）。商品キャッシュも更新したので、すぐに反映されるはずです。\n\nMASIA様の発注画面を開いて、3商品（ローフ型カンパーニュ・ノアレザン・330ハーブチャバタ）が表示されるかご確認ください。OVERWHELM学大前店・ヒュバマトカ・THE TUCK INN・SUNNY HOPの最新の商品も、あわせて表示されるようになっているはずです。`);
+  } catch(err) {
+    console.error("fixWholesalePriceColumnCoverage_20261217エラー: " + err.toString());
+    _safeAlert("エラーが発生しました: " + err.toString());
+  }
 }
 
 // ★2026/11/01追加（項目56・1回限りの手動実行専用）: 「目黒_原価」の10月分タブ「2610」の
@@ -5698,7 +5935,7 @@ function _filterInvoiceHistorySheetByMonth(sheet, targetMonthStr, keepMatching) 
 
   const rowsToKeep = data.filter(row => {
     const rawDate = row[deliveryDateColIdx];
-    const dateStr = rawDate instanceof Date ? Utilities.formatDate(rawDate, "Asia/Tokyo", "yyyy-MM-dd") : String(rawDate || "").trim();
+    const dateStr = rawDate instanceof Date ? Utilities.formatDate(rawDate, "Asia/Tokyo", "yyyy-MM-dd") : String(rawDate || "").trim().replace(/\//g, "-"); // 「2027/01/08」形式の文字列でも判定できるようにそろえる
     const monthStr = dateStr.slice(0, 7);
     const isMatch = (monthStr === targetMonthStr);
     return keepMatching ? isMatch : !isMatch;
