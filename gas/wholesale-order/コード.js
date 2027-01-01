@@ -4558,6 +4558,97 @@ function addShopSToIchiran_20261204() {
   addShopToIchiranKouenjiBlock("s");
 }
 
+// ★2026/12/17追加（1回限りの手動実行専用）: MASIA様の発注画面に商品が1つも表示されない
+//   不具合の修正。
+//
+//   調査（実データの直接確認）: 「個別単価マスタ」シートのF列（卸価格）は、本来
+//   =IF(D列="","",IF(G列<>"",G列,XLOOKUP(D列,通常商品マスタ!B:B,通常商品マスタ!C:C,"")))
+//   という内容の配列数式（ARRAYFORMULA、F2セルを起点に下へ自動展開）で、G列（個別価格設定）に
+//   値があればそれを、無ければ通常商品マスタの価格を自動的に反映する仕組みになっている。
+//   ところが実際にシートをダウンロードして確認したところ、この配列数式は79行目までしか
+//   展開されておらず、80行目以降（MASIAの3商品を含む）には数式自体が存在しない空欄に
+//   なっていた。原因は、80行目（店舗「s」のクロワッサン）のF列に、以前どなたかが数式ではなく
+//   直接「231」という数値を手入力してしまったこと（G列にも本来の用途〈個別価格の数値〉
+//   ではなく、税込み表示用の数式`=231*1.08`が入ってしまっていた）。これにより配列数式の
+//   自動展開がそこでせき止められ、81行目以降がまるごと巻き添えで空欄になっていた。
+//   MASIAは3商品すべてがこの空欄範囲（83・84・87行目）に入っていたため商品が1つも
+//   表示されず、OVERWHELM学大前店・ヒュバマトカ・THE TUCK INN・SUNNY HOPも同様に
+//   新しめの商品が1品ずつ巻き添えで表示されなくなっていた（これらの店舗は他の商品が
+//   表示されているため気づきにくかっただけ）。
+//   ユーザーに確認したところ、「s」のクロワッサンの231円は意図的な特別価格とのことだった
+//   （通常価格の343円ではない）ため、この231円は維持しつつ、個別単価マスタの設計通り
+//   G列（個別価格設定）に数値として入れ直し、F列は数式側に任せる形に揃える。
+//
+//   実装内容:
+//   1. 80行目が想定通りの状態（B列="s"、D列="クロワッサン"、F列=231、G列に"231*1.08"を
+//      含む数式）であることを確認した上で、G80を数値231（個別価格設定・税抜）に直す。
+//   2. F列を、今後の行追加でも同じ問題が起きないよう、1つの配列数式（ARRAYFORMULA）に
+//      頼る方式から、行ごとに独立した数式をコピーする方式に変更。これにより、将来誰かが
+//      ある行のF列を誤って直接編集してしまっても、影響がその行だけにとどまり、他の行
+//      （特にその後ろに追加される新しい行）が巻き添えで壊れることがなくなる。
+//      対象は「店舗名」（B列）が入っている実データ行すべて（2行目から最終行まで）。
+//   3. A・C・E列の配列数式（配送店舗・商品ID・備考の自動反映）は今回と無関係で正常に
+//      動作しているため変更しない。
+function fixWholesalePriceColumnCoverage_20261217() {
+  const SHEET_NAME       = "個別単価マスタ";
+  const NORMAL_SHEET_NAME = "通常商品マスタ";
+  const TARGET_ROW       = 80;           // 店舗「s」・クロワッサンの行（せき止めの原因だった行）
+  const TARGET_SPECIAL_PRICE = 231;      // ユーザー確認済み: 意図的な特別価格
+
+  try {
+    const ss    = SpreadsheetApp.openById(MAIN_SS_ID);
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) { console.error(`「${SHEET_NAME}」シートが見つかりません。`); return; }
+
+    // ★安全策: 80行目が想定通りの状態かを確認してから書き込む
+    const b80 = sheet.getRange(TARGET_ROW, 2).getValue();
+    const d80 = sheet.getRange(TARGET_ROW, 4).getValue();
+    const f80 = sheet.getRange(TARGET_ROW, 6).getValue();
+    const g80Formula = sheet.getRange(TARGET_ROW, 7).getFormula();
+    if (String(b80).trim() !== "s" || String(d80).trim() !== "クロワッサン" || Number(f80) !== TARGET_SPECIAL_PRICE || g80Formula.indexOf("231") === -1) {
+      console.error(`${TARGET_ROW}行目が想定と異なる状態のため中断しました。B=[${b80}] D=[${d80}] F=[${f80}] Gの数式=[${g80Formula}]`);
+      _safeAlert(`${TARGET_ROW}行目が想定と異なる状態だったため、安全のため何もせず中断しました。既に誰かが対応済みの可能性があります。実行ログを確認してください。`);
+      return;
+    }
+
+    // 1. 80行目を正しい形に戻す（G列に個別価格を数値で設定。F列は下記2.で数式に置き換える）
+    sheet.getRange(TARGET_ROW, 7).setValue(TARGET_SPECIAL_PRICE);
+
+    // 2. 実データ行（B列に店舗名がある行）すべてのF列を、行ごとに独立した数式へ揃える
+    const lastScanRow = 1000; // 現在の実データ（90行程度）に対して十分に余裕を持たせた上限
+    const bValues = sheet.getRange(2, 2, lastScanRow - 1, 1).getValues(); // B2:B1000
+    let lastDataRow = 1;
+    for (let i = 0; i < bValues.length; i++) {
+      if (String(bValues[i][0] || "").trim() !== "") lastDataRow = i + 2; // 実データ行を見つけるたびに更新（間に空白行があっても対応）
+    }
+    if (lastDataRow < 2) {
+      console.error("実データ行が1件も見つからなかったため中断しました。");
+      _safeAlert("「個別単価マスタ」に実データ行が見つからなかったため、何もせず中断しました。");
+      return;
+    }
+
+    let updatedCount = 0;
+    for (let r = 2; r <= lastDataRow; r++) {
+      const shopName = String(sheet.getRange(r, 2).getValue() || "").trim();
+      if (!shopName) continue; // 店舗名が無い空白行はスキップ
+      const formula = `=IF(D${r}="", "", IF(G${r}<>"", G${r}, XLOOKUP(D${r}, '${NORMAL_SHEET_NAME}'!B:B, '${NORMAL_SHEET_NAME}'!C:C, "")))`;
+      sheet.getRange(r, 6).setFormula(formula);
+      updatedCount++;
+    }
+
+    // ★発注画面側のgetProductsは最大5分間キャッシュされるため、このままだと修正直後でも
+    //   古い「商品0件」のキャッシュが残っていて反映が遅れる場合がある。キャッシュバージョンを
+    //   更新し、即座に新しい内容を取得させる（他の既存の反映箇所と同じ既存の仕組みを利用）。
+    _bumpCacheVersion("PRODUCTS_CACHE_VERSION");
+
+    console.log(`「個別単価マスタ」のF列を${updatedCount}行分、行ごとの独立した数式に置き換えました（最終データ行: ${lastDataRow}）。80行目のG列は${TARGET_SPECIAL_PRICE}（数値）に設定しました。商品キャッシュも更新済みです。`);
+    _safeAlert(`「個別単価マスタ」のF列（卸価格）を修正しました（${updatedCount}行分）。商品キャッシュも更新したので、すぐに反映されるはずです。\n\nMASIA様の発注画面を開いて、3商品（ローフ型カンパーニュ・ノアレザン・330ハーブチャバタ）が表示されるかご確認ください。OVERWHELM学大前店・ヒュバマトカ・THE TUCK INN・SUNNY HOPの最新の商品も、あわせて表示されるようになっているはずです。`);
+  } catch(err) {
+    console.error("fixWholesalePriceColumnCoverage_20261217エラー: " + err.toString());
+    _safeAlert("エラーが発生しました: " + err.toString());
+  }
+}
+
 // ★2026/11/01追加（項目56・1回限りの手動実行専用）: 「目黒_原価」の10月分タブ「2610」の
 //   L・M列を今すぐ固定化する（過去分の追いつき対応）。_freezeMeguroGenkaWholesaleColumnsは
 //   今後の月次リセットから自動的に効くが、10月分はその仕組みが導入される前に既に
